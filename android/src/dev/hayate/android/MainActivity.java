@@ -533,6 +533,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     Keys.chord(code);
                 }
             }
+            String text = in.getStringExtra("text"); // typed as the on-screen keyboard types (test builds)
+            if (text != null) for (int i = 0; i < text.length(); i++) Keys.type(text.charAt(i));
             String keys = in.getStringExtra("keys");
             if (keys != null) {
                 for (String chord : keys.split(",")) {
@@ -602,6 +604,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_VOLUME_UP || kc == KeyEvent.KEYCODE_VOLUME_DOWN) return false;
         int code = Keys.code(e);
         if (code == 0 || !Native.running()) return false;
+        Keys.endShiftRun();
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) Native.key(code, true);
         else if (e.getAction() == KeyEvent.ACTION_UP) Native.key(code, false);
         return true; // repeats: the Mac repeats on its own

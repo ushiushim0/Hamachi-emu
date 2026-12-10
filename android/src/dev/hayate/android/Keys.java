@@ -1,5 +1,7 @@
 package dev.hayate.android;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.util.SparseIntArray;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -92,10 +94,49 @@ final class Keys {
         }
         i = SHIFTED.indexOf(c);
         if (i >= 0) {
-            tap(SHIFTED_CODES[i], true);
+            if (sticky.isEmpty()) shifted(SHIFTED_CODES[i]);
+            else tap(SHIFTED_CODES[i], true);
             return true;
         }
         return false;
+    }
+
+    /*
+     * Typed capitals and symbols in a row share one press of Shift: a press for each would be
+     * Shift pressed again and again, and macOS turns Sticky Keys on after five (Shift then stays
+     * locked). The Shift is let go at the next other key, click or scroll, or after a short pause.
+     */
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static boolean shiftRun;
+    private static final Runnable endRun = Keys::endShiftRun;
+
+    private static void shifted(int code) {
+        if (!shiftRun) {
+            Native.key(SHIFT, true);
+            shiftRun = true;
+        }
+        Native.key(code, true);
+        Native.key(code, false);
+        main.removeCallbacks(endRun);
+        main.postDelayed(endRun, 250);
+    }
+
+    /** Lets go of the Shift typed capitals hold, before any other input. */
+    static void endShiftRun() {
+        if (!shiftRun) return;
+        shiftRun = false;
+        main.removeCallbacks(endRun);
+        Native.key(SHIFT, false);
+    }
+
+    static void mouseButton(int button, boolean down) {
+        endShiftRun();
+        Native.mouseButton(button, down);
+    }
+
+    static void wheel(int vertical, int horizontal) {
+        endShiftRun();
+        Native.wheel(vertical, horizontal);
     }
 
     /** Modifiers held for the next key (the special-key bar's ⌘ ⌥ ⌃ ⇧), as Linux codes; cleared once used. */
@@ -104,6 +145,7 @@ final class Keys {
     static Runnable stickyChanged;
 
     static void tap(int code, boolean shift) {
+        endShiftRun();
         Integer[] mods = sticky.toArray(new Integer[0]);
         for (int m : mods) Native.key(m, true);
         boolean addShift = shift && !sticky.contains(SHIFT);
@@ -120,6 +162,7 @@ final class Keys {
 
     /** A chord: the keys down in order, then up in reverse (e.g. Command-Space). */
     static void chord(int... codes) {
+        endShiftRun();
         for (int c : codes) Native.key(c, true);
         for (int i = codes.length - 1; i >= 0; i--) Native.key(codes[i], false);
     }
