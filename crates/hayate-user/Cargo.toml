@@ -1,0 +1,10 @@
+[package]
+name = "hayate-user"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "User-mode AArch64 Linux ELF loader, guest RAM, and 16 KB stage-1 page-table builder for Hayate"
+
+[dependencies]
+hayate-mem = { path = "../hayate-mem" }
+libc = "0.2"

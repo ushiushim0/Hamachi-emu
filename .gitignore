@@ -1,0 +1,27 @@
+target/
+target-*/
+# Build outputs, signing material, logs
+build/
+*.apk
+*.idsig
+*.keystore
+*.jks
+*.pass
+*.log
+# Agent briefs and working notes (local paths, internal names): not published
+briefs/
+# Apple material that must never be committed (firmware, images, shaders dumped from a guest)
+*.ipsw
+*.dmg
+*.metallib
+AVPBooter*.bin
+auxiliary.bin
+disk.img
+kernelcache*
+# Local toolchain paths (see .cargo/config.toml.example)
+.cargo/config.toml
+# Python caches and built test binaries
+__pycache__/
+bench-guest/out/
+bench-guest/*/out/
+bench-guest/xseg/xseg

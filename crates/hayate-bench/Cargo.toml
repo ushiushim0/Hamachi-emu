@@ -1,0 +1,9 @@
+[package]
+name = "hayate-bench"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Feasibility benchmarks for Hayate's host-MMU guest memory, run on the phone over adb"
+
+[dependencies]
+libc = "0.2"

@@ -1,0 +1,21 @@
+[package]
+name = "hayate-pvg"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "GPL-3.0-or-later"
+description = "Hayate (from Henge for Android's pvg-vk): replays the commands macOS sends its paravirtual GPU on Vulkan, through metal2vulkan-runtime (the Android counterpart of devices/pvg_metal.m)"
+publish = false
+
+[lib]
+name = "pvg_vk"
+path = "src/lib.rs"
+# staticlib: linked into hengevm (android/Makefile, PVG_VK=1). rlib: for the host tests.
+crate-type = ["rlib"]
+
+[dependencies]
+# Hamachi's branch of metal2vulkan (a local checkout can stand in: .cargo/config.toml.example)
+metal2vulkan = { git = "https://github.com/ushiushim0/metal2vulkan", branch = "hamachi" }
+metal2vulkan-runtime = { git = "https://github.com/ushiushim0/metal2vulkan", branch = "hamachi" }
+libc = "0.2"
+hayate-mem = { path = "../hayate-mem" }

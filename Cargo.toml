@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[profile.release]
+opt-level = 3
+debug = "line-tables-only"
+# Across crates: hayate-pvg's replay calls metal2vulkan-runtime's encoders a few times a record,
+# small functions that only cross-crate (thin) LTO inlines.
+lto = "thin"

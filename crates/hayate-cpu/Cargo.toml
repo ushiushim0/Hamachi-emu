@@ -1,0 +1,11 @@
+[package]
+name = "hayate-cpu"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Hayate's vCPU: state, translator, dispatcher, and faults in translated code"
+
+[dependencies]
+libc = "0.2"
+hayate-mem = { path = "../hayate-mem" }
+hayate-asm = { path = "../hayate-asm" }

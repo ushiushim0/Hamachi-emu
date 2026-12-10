@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hamachi</string>
+
+    <!-- Home screen -->
+    <string name="home_subtitle">%1$s에서 실행되는 가상 Mac</string>
+    <string name="home_section_macs">Mac</string>
+    <string name="home_section_controls">조작 방법</string>
+    <string name="home_empty">아직 Mac이 없습니다. \'새 Mac\'을 눌러 Apple의 macOS를 새 가상 Mac에 설치하세요.</string>
+    <string name="home_controls_help">직접 터치: 탭으로 클릭, 바로 드래그, 길게 눌러 우클릭, 두 손가락 스크롤, 두 손가락 탭으로 우클릭, 세 손가락 탭으로 키보드.\n트랙패드: 한 손가락으로 포인터 이동, 탭으로 클릭, 길게 누른 후 드래그.\n오른쪽 하단 ⋯ 메뉴에서 키보드, 특수 키(⌘ ⌥ ⌃ Esc 등), 입력 방식 전환, 설정 및 종료를 사용할 수 있습니다. 외장 키보드와 마우스도 바로 지원합니다.</string>
+    <string name="home_running_badge">● 실행 중</string>
+    <string name="home_disk_usage">디스크 %1$s 사용 / %2$s</string>
+    <string name="home_cannot_start">시작할 수 없음: %1$s</string>
+    <string name="home_another_running">다른 Mac이 실행 중입니다. 먼저 종료한 후 시작하세요.</string>
+    <string name="home_open">열기</string>
+    <string name="home_start">시작</string>
+    <string name="home_settings">설정</string>
+
+    <!-- Machines / summaries -->
+    <string name="missing_file">%1$s 파일이 없습니다</string>
+    <string name="summary_format">메모리 %1$s · 화면 %2$d×%3$d%4$s · %5$s</string>
+    <string name="touch_direct">직접 터치</string>
+    <string name="touch_trackpad">트랙패드</string>
+
+    <!-- Settings screen -->
+    <string name="settings_running_note">이 Mac은 실행 중입니다. 메모리, 시동 및 GPU 드라이버 설정은 다음 시동 시 적용됩니다. 적응형 화면 크기와 입력 설정은 즉시 적용됩니다.</string>
+    <string name="settings_section_name">이름</string>
+    <string name="settings_name_hint">이름</string>
+    <string name="settings_section_memory">메모리</string>
+    <string name="settings_macos_memory">macOS 메모리</string>
+    <string name="settings_memory_note">기기의 전체 메모리 %1$d GB 중 Android와 GPU용 여유 공간이 필요합니다. 너무 크게 설정하면 Android가 Mac을 강제 종료할 수 있습니다. 권장: %2$d GB.</string>
+    <string name="settings_section_display">디스플레이</string>
+    <string name="settings_resolution">해상도</string>
+    <string name="settings_res_standard">표준</string>
+    <string name="settings_res_sharp">고해상도</string>
+    <string name="settings_res_wide">1920 × 1080</string>
+    <string name="settings_adaptive_title">적응형 화면 크기</string>
+    <string name="settings_adaptive_note">화면 회전, 접기/펼치기 또는 창 크기 변경에 맞춰 macOS 해상도를 자동으로 조절합니다.</string>
+    <string name="settings_display_note_base">%1$d × %2$d%3$s.</string>
+    <string name="settings_display_note_next_boot"> 다음 시동부터 적용됩니다.</string>
+    <string name="settings_display_note_adaptive"> 현재 창 크기에 자동으로 맞춰집니다.</string>
+    <string name="settings_display_note_sharp"> 글자가 선명해지지만 GPU 및 메모리 부하가 약 2배 늘어납니다.</string>
+    <string name="settings_display_note_standard"> 화면 비율에 맞추며 1920 × 1080과 비슷한 부하입니다.</string>
+
+    <!-- GPU Driver settings -->
+    <string name="settings_section_gpu">GPU 드라이버</string>
+    <string name="settings_gpu_driver">Vulkan 드라이버</string>
+    <string name="settings_gpu_manage">외부 GPU 드라이버 관리 (Turnip / 커스텀)</string>
+    <string name="settings_gpu_system_default">시스템 기본값</string>
+    <string name="settings_gpu_detected">감지된 GPU: %1$s (Vulkan %2$s)</string>
+    <string name="settings_gpu_note">Qualcomm Adreno GPU에서는 외부 Vulkan 드라이버(AdrenoTools 형식의 Mesa Turnip 등)를 사용할 수 있습니다. 초기화에 실패하면 자동으로 시스템 기본값으로 안전하게 전환됩니다.</string>
+
+    <!-- GPU Driver Manager Activity -->
+    <string name="gpu_title">GPU 드라이버</string>
+    <string name="gpu_subtitle_unknown">Vulkan GPU 감지 중…</string>
+    <string name="gpu_section_hardware">기기 GPU</string>
+    <string name="gpu_hw_adreno_8xx">Adreno 8xx (Gen 8) — 실험적 A8xx Turnip 및 시스템 기본값 지원</string>
+    <string name="gpu_hw_adreno_7xx">Adreno 7xx — Mesa Turnip 및 Qualcomm AdrenoTools 드라이버 지원</string>
+    <string name="gpu_hw_adreno_6xx">Adreno 6xx — Mesa Turnip 및 Qualcomm AdrenoTools 드라이버 지원</string>
+    <string name="gpu_hw_adreno_other">Qualcomm Adreno — AdrenoTools 드라이버 지원</string>
+    <string name="gpu_hw_non_adreno">비 Adreno GPU — 시스템 기본값을 권장합니다. Turnip은 Qualcomm Adreno 전용이지만 독립 .so 드라이버 가져오기는 가능합니다.</string>
+    <string name="gpu_section_installed">설치된 드라이버</string>
+    <string name="gpu_active_badge">사용 중</string>
+    <string name="gpu_use">사용</string>
+    <string name="gpu_delete">삭제</string>
+    <string name="gpu_delete_confirm">\"%1$s\" 드라이버를 삭제하시겠습니까?</string>
+    <string name="gpu_import_btn">.zip / .so 가져오기</string>
+    <string name="gpu_import_ok">가져오기 완료: %1$s</string>
+    <string name="gpu_import_fail">가져오기 실패: %1$s</string>
+    <string name="gpu_section_online">드라이버 다운로드 (GitHub)</string>
+    <string name="gpu_refresh">새로고침</string>
+    <string name="gpu_loading">GitHub에서 드라이버 목록을 불러오는 중…</string>
+    <string name="gpu_fetch_error">목록을 불러오지 못했습니다: %1$s</string>
+    <string name="gpu_no_online">호환되는 패키지를 찾을 수 없습니다.</string>
+    <string name="gpu_recommended_badge">★ 권장</string>
+    <string name="gpu_download">다운로드</string>
+    <string name="gpu_downloading">다운로드 중… %1$d%%</string>
+    <string name="gpu_installed_badge">설치됨</string>
+    <string name="gpu_download_ok">설치 완료: %1$s</string>
+    <string name="gpu_download_fail">다운로드 실패: %1$s</string>
+    <string name="gpu_restart_hint">선택한 드라이버는 다음 Mac 시동 시 적용됩니다.</string>
+
+    <!-- Touch & Pointer / Startup / Storage -->
+    <string name="settings_section_input">터치 및 포인터</string>
+    <string name="settings_touch_mode">터치 방식</string>
+    <string name="settings_trackpad_speed">트랙패드 속도</string>
+    <string name="settings_reverse_scroll">스크롤 방향 반전</string>
+    <string name="settings_reverse_scroll_note">두 손가락 스크롤 시 화면이 손가락과 반대 방향으로 움직입니다.</string>
+    <string name="settings_input_note">직접 터치: 터치한 곳을 클릭, 드래그, 길게 눌러 우클릭, 두 손가락 스크롤. 트랙패드: 화면 전체를 MacBook 트랙패드처럼 사용합니다. 실행 중에도 ⋯ 메뉴에서 전환할 수 있습니다.</string>
+    <string name="settings_section_startup">시동</string>
+    <string name="settings_verbose_boot">자세한 시동 표시</string>
+    <string name="settings_verbose_boot_note">macOS 시동 중 Apple 로고 대신 커널 로그를 표시합니다.</string>
+    <string name="settings_section_storage">저장 공간</string>
+    <string name="settings_storage_usage">%1$s 사용 / %2$s</string>
+
+    <!-- Running session (MainActivity & SessionMenu) -->
+    <string name="boot_show_log">로그 표시</string>
+    <string name="boot_hide_log">로그 숨기기</string>
+    <string name="boot_starting">%1$s 시동 중… %2$d초</string>
+    <string name="boot_missing_files">시작할 수 없음: %1$s에 필요한 파일이 부족합니다</string>
+    <string name="boot_shut_down">%1$s이(가) 종료되었습니다.</string>
+    <string name="boot_engine_stopped">엔진이 중지되었습니다.\n%1$s</string>
+    <string name="boot_restarting">재시동하는 중…</string>
+    <string name="boot_restart_loop">Mac이 연속 %1$d회 재시동되어 중지되었습니다.</string>
+    <string name="boot_go_home">홈으로</string>
+
+    <string name="menu_keyboard">키보드</string>
+    <string name="menu_button">메뉴</string>
+    <string name="menu_special_keys">특수 키</string>
+    <string name="menu_settings">설정</string>
+    <string name="menu_home">홈</string>
+    <string name="menu_running">실행 중</string>
+    <string name="menu_stopped">중지됨</string>
+    <string name="menu_status_format">실행 중 · %1$s%2$s</string>
+    <string name="menu_shutdown">시스템 종료…</string>
+    <string name="menu_force_stop">강제 종료</string>
+    <string name="menu_shutdown_hint">시스템 종료는 Mac 전원 버튼을 누르는 것과 같으며, macOS에서 시스템 종료·재시동·잠자기 선택 창을 띄웁니다.</string>
+    <string name="dialog_force_stop_title">%1$s을(를) 강제 종료하시겠습니까?</string>
+    <string name="dialog_force_stop_message">전원을 바로 끄는 것과 같습니다. macOS에서 저장하지 않은 작업이 유실되며 다음 시동 시 디스크 복구가 필요할 수 있습니다.</string>
+    <string name="dialog_cancel">취소</string>
+    <string name="dialog_ok">확인</string>
+
+    <!-- KeyBar -->
+    <string name="key_copy">복사</string>
+    <string name="key_paste">붙여넣기</string>
+    <string name="key_undo">실행 취소</string>
+    <string name="key_lang2">영문</string>
+    <string name="key_lang1">한글</string>
+
+    <!-- Foreground Service -->
+    <string name="service_channel_name">실행 중인 Mac</string>
+    <string name="service_running_title">%1$s 실행 중</string>
+
+    <!-- New Mac (NewMacActivity) -->
+    <string name="home_new_mac">새 Mac</string>
+    <string name="home_installing_open">macOS 설치 중… (열기)</string>
+    <string name="new_title">새 Mac</string>
+    <string name="new_subtitle">Apple의 macOS를 새 가상 Mac에 설치합니다</string>
+    <string name="new_section_macos">macOS</string>
+    <string name="new_section_mac">이 Mac</string>
+    <string name="new_on_phone">이 기기에 있음 · %1$s</string>
+    <string name="new_download">다운로드 %1$s · %2$s</string>
+    <string name="new_note_recommended">Hamachi에서 테스트됨: 권장합니다.</string>
+    <string name="new_note_untested">아직 Hamachi에서 테스트되지 않았습니다.</string>
+    <string name="new_disk">디스크</string>
+    <string name="new_keep_image">복원 이미지 보관</string>
+    <string name="new_keep_image_note">다시 설치할 수 있도록 다운로드한 이미지(약 20 GB)를 보관합니다.</string>
+    <string name="new_note">디스크는 macOS가 기록한 만큼만 차지합니다(설치 직후 약 20 GB). 설치에는 약 1시간이 걸립니다. Hamachi를 열어 두고 충전하면서 기다려 주세요.</string>
+    <string name="new_install">설치</string>
+    <string name="new_no_space_title">저장 공간 부족</string>
+    <string name="new_no_space">%1$s을(를) 설치하려면 약 %2$s의 여유 공간이 필요합니다. 이 기기의 여유 공간은 %3$s입니다.</string>
+    <string name="new_busy_title">Mac이 실행 중입니다</string>
+    <string name="new_busy">새 Mac을 설치하기 전에 실행 중인 Mac을 시스템 종료하세요.</string>
+    <string name="inst_title">설치 중</string>
+    <string name="inst_subtitle">%2$s에 %1$s</string>
+    <string name="inst_starting">시작하는 중…</string>
+    <string name="inst_keep_open">Hamachi를 열어 두세요. 작업 중에는 화면이 꺼지지 않습니다.</string>
+    <string name="inst_rom">부팅 ROM 가져오는 중</string>
+    <string name="inst_rom_detail">AVPBooter (Apple에서)</string>
+    <string name="inst_preparing">Mac 준비 중</string>
+    <string name="inst_downloading">%1$s 다운로드 중</string>
+    <string name="inst_download_detail">%1$s / %2$s · %3$s MB/초</string>
+    <string name="inst_resuming">중단됨(%1$s). 다시 시작하는 중…</string>
+    <string name="inst_progress_detail">%1$d%% · %2$d분 경과</string>
+    <string name="inst_minutes">%1$d분 경과</string>
+    <string name="inst_step_finding">Mac 찾는 중</string>
+    <string name="inst_step_starting">설치 프로그램 시작 중</string>
+    <string name="inst_step_writing">macOS 기록 중</string>
+    <string name="inst_step_checking">macOS 확인 중</string>
+    <string name="inst_step_firmware">펌웨어 설치 중</string>
+    <string name="inst_step_system">시스템 파일 설치 중</string>
+    <string name="inst_step_other">설치 중</string>
+    <string name="inst_done">완료</string>
+    <string name="inst_failed">설치되지 않음</string>
+    <string name="inst_done_msg">%2$s에 %1$s을(를) 설치했습니다. 홈 화면에서 시작하세요.</string>
+    <string name="inst_home">홈으로</string>
+    <string name="inst_stop_title">설치를 중지할까요?</string>
+    <string name="inst_stop_msg">진행 중인 다운로드는 다음을 위해 보관되며, 진행 중인 설치는 삭제됩니다.</string>
+    <string name="inst_stop">중지</string>
+    <string name="inst_keep_going">계속</string>
+    <string name="err_cancelled">취소했습니다. 다운로드한 부분은 다음을 위해 보관됩니다.</string>
+    <string name="err_keep_download">다운로드한 파일을 저장할 수 없습니다.</string>
+    <string name="err_download_failed">다운로드가 계속 실패했습니다.</string>
+    <string name="err_server">Apple 서버가 %1$d을(를) 반환했습니다.</string>
+    <string name="err_rom">Apple에서 부팅 ROM을 가져오지 못했습니다. 인터넷에 연결되어 있나요?</string>
+    <string name="err_restore_failed">복원에 실패했습니다. 로그는 앱 파일의 install.log입니다.</string>
+    <string name="err_stopped">복원 중에 Mac이 멈췄습니다.</string>
+    <string name="service_installing_title">%1$s에 macOS 설치 중</string>
+    <string name="mem_legend">초록 %1$s까지 · 노랑 %2$s까지 · 빨강 %3$s까지 (이 기기 %4$d GB)</string>
+    <string name="mem_safe">안전: Android와 GPU에 충분한 메모리가 남습니다.</string>
+    <string name="mem_caution">주의: 작동하지만 Android가 다른 앱을 닫을 수 있습니다.</string>
+    <string name="mem_risky">권장하지 않음: 메모리가 부족하면 Android가 Mac을 중지할 수 있습니다.</string>
+    <string name="new_note_supported">지원됨(그래픽은 macOS 26 이상용). 이 버전은 아직 테스트하지 않았습니다.</string>
+    <string name="new_note_untested_old">테스트되지 않음: 그래픽이 macOS 26 이상용이라 화면이 나오지 않을 수 있습니다.</string>
+    <string name="new_versions_count">버전 %1$d개</string>
+    <string name="new_version">버전</string>
+    <string name="new_on_phone_short">이 기기에 있음</string>
+    <string name="new_download_short">다운로드 %1$s</string>
+    <string name="new_install_named">%1$s 설치</string>
+    <string name="err_no_catalog">macOS 버전 목록을 읽을 수 없습니다.</string>
+    <string name="stage_download">다운로드</string>
+    <string name="stage_prepare">준비(Mac 생성, 이미지 풀기)</string>
+    <string name="stage_write">macOS 설치</string>
+    <string name="stage_finish">마무리(펌웨어, 시스템 파일)</string>
+    <string name="stage_on_phone">건너뜀: 이미지가 이 기기에 있습니다</string>
+    <string name="stage_about_net">25 MB/초 기준 약 %1$d분(%2$s, 회선 속도에 따라 다름)</string>
+    <string name="stage_about">약 %1$d분</string>
+    <string name="stage_left">약 %1$d분 남음</string>
+    <string name="inst_headline">%2$d단계 중 %1$d단계 · 전체 약 %3$d분 남음(예상)</string>
+    <string name="menu_fit_screen">화면 맞추기</string>
+    <string name="fit_above_keyboard">화면을 키보드 위에 맞췄습니다</string>
+    <string name="fit_whole_window">화면을 창 전체에 맞췄습니다</string>
+</resources>

@@ -1,0 +1,17 @@
+[package]
+name = "hayate-vm"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "System-mode runner: a bare-metal AArch64 kernel at EL1 on the vmapple board under Hayate's translator (docs/SYSTEM.md)"
+
+[dependencies]
+libc = "0.2"
+hayate-board = { path = "../hayate-board" }
+hayate-cpu = { path = "../hayate-cpu" }
+hayate-mem = { path = "../hayate-mem" }
+hayate-user = { path = "../hayate-user" }
+
+# The GPU: Henge for Android's replayer (Vulkan), on the phone only.
+[target.'cfg(target_os = "android")'.dependencies]
+hayate-pvg = { path = "../hayate-pvg" }

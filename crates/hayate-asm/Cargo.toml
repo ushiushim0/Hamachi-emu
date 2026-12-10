@@ -1,0 +1,6 @@
+[package]
+name = "hayate-asm"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "AArch64 (ARMv8.6-A) encoder and translator-oriented decoder for Hayate"

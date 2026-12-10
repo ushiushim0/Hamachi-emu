@@ -1,0 +1,12 @@
+[package]
+name = "hayate-run"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "User-mode runner: a static AArch64 Linux ELF under Hayate's translator (for measuring the CPU core)"
+
+[dependencies]
+libc = "0.2"
+hayate-cpu = { path = "../hayate-cpu" }
+hayate-mem = { path = "../hayate-mem" }
+hayate-user = { path = "../hayate-user" }

@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hamachi</string>
+
+    <!-- Home screen -->
+    <string name="home_subtitle">Virtual Mac on %1$s</string>
+    <string name="home_section_macs">Macs</string>
+    <string name="home_section_controls">Controls</string>
+    <string name="home_empty">No Macs yet. Tap New Mac to install macOS from Apple on a new virtual Mac.</string>
+    <string name="home_controls_help">Direct touch: tap to click, drag directly, long-press to right-click, two-finger scroll, two-finger tap to right-click, three-finger tap for keyboard.\nTrackpad: move the pointer with one finger, tap to click, long-press then drag.\nTap ⋯ at the bottom-right for keyboard, special keys (⌘ ⌥ ⌃ Esc…), input mode, settings, and power. Hardware keyboards and mice also work directly.</string>
+    <string name="home_running_badge">● Running</string>
+    <string name="home_disk_usage">Disk %1$s used / %2$s</string>
+    <string name="home_cannot_start">Cannot start: %1$s</string>
+    <string name="home_another_running">Another Mac is running. Shut it down before starting this one.</string>
+    <string name="home_open">Open</string>
+    <string name="home_start">Start</string>
+    <string name="home_settings">Settings</string>
+
+    <!-- Machines / summaries -->
+    <string name="missing_file">%1$s is missing</string>
+    <string name="summary_format">Memory %1$s · Display %2$d×%3$d%4$s · %5$s</string>
+    <string name="touch_direct">Direct touch</string>
+    <string name="touch_trackpad">Trackpad</string>
+
+    <!-- Settings screen -->
+    <string name="settings_running_note">This Mac is running. Memory, startup, and GPU driver changes apply on the next boot. Adaptive display and input settings apply immediately.</string>
+    <string name="settings_section_name">Name</string>
+    <string name="settings_name_hint">Name</string>
+    <string name="settings_section_memory">Memory</string>
+    <string name="settings_macos_memory">macOS memory</string>
+    <string name="settings_memory_note">Out of this device\'s %1$d GB RAM, space must be left for Android and the GPU. Setting too much may cause Android to terminate the Mac. Recommended: %2$d GB.</string>
+    <string name="settings_section_display">Display</string>
+    <string name="settings_resolution">Resolution</string>
+    <string name="settings_res_standard">Standard</string>
+    <string name="settings_res_sharp">Sharp</string>
+    <string name="settings_res_wide">1920 × 1080</string>
+    <string name="settings_adaptive_title">Adaptive display size</string>
+    <string name="settings_adaptive_note">Automatically resizes macOS when rotating, folding/unfolding, or resizing the window.</string>
+    <string name="settings_display_note_base">%1$d × %2$d%3$s.</string>
+    <string name="settings_display_note_next_boot"> Takes effect on next boot.</string>
+    <string name="settings_display_note_adaptive"> Adapts automatically to the current window.</string>
+    <string name="settings_display_note_sharp"> Sharper text, but roughly 2× GPU and memory load.</string>
+    <string name="settings_display_note_standard"> Matches this screen\'s shape with load similar to 1920 × 1080.</string>
+
+    <!-- GPU Driver settings -->
+    <string name="settings_section_gpu">GPU Driver</string>
+    <string name="settings_gpu_driver">Vulkan driver</string>
+    <string name="settings_gpu_manage">Manage external GPU drivers (Turnip / Custom)</string>
+    <string name="settings_gpu_system_default">System Default</string>
+    <string name="settings_gpu_detected">Detected GPU: %1$s (Vulkan %2$s)</string>
+    <string name="settings_gpu_note">Custom Vulkan drivers (e.g. Mesa Turnip via AdrenoTools) can improve compatibility or performance on Qualcomm Adreno GPUs. If a custom driver fails to initialize, Hamachi safely falls back to System Default.</string>
+
+    <!-- GPU Driver Manager Activity -->
+    <string name="gpu_title">GPU Drivers</string>
+    <string name="gpu_subtitle_unknown">Detecting Vulkan GPU…</string>
+    <string name="gpu_section_hardware">Device GPU</string>
+    <string name="gpu_hw_adreno_8xx">Adreno 8xx (Gen 8) — Experimental A8xx Turnip &amp; System Default supported</string>
+    <string name="gpu_hw_adreno_7xx">Adreno 7xx — Mesa Turnip &amp; Qualcomm AdrenoTools drivers supported</string>
+    <string name="gpu_hw_adreno_6xx">Adreno 6xx — Mesa Turnip &amp; Qualcomm AdrenoTools drivers supported</string>
+    <string name="gpu_hw_adreno_other">Qualcomm Adreno — AdrenoTools drivers supported</string>
+    <string name="gpu_hw_non_adreno">Non-Adreno GPU — System Default is recommended. Turnip requires Qualcomm Adreno, though standalone Vulkan .so drivers can still be imported.</string>
+    <string name="gpu_section_installed">Installed Drivers</string>
+    <string name="gpu_active_badge">Active</string>
+    <string name="gpu_use">Use</string>
+    <string name="gpu_delete">Delete</string>
+    <string name="gpu_delete_confirm">Delete driver \"%1$s\"?</string>
+    <string name="gpu_import_btn">Import .zip / .so</string>
+    <string name="gpu_import_ok">Imported: %1$s</string>
+    <string name="gpu_import_fail">Import failed: %1$s</string>
+    <string name="gpu_section_online">Download Drivers (GitHub)</string>
+    <string name="gpu_refresh">Refresh</string>
+    <string name="gpu_loading">Fetching driver releases from GitHub…</string>
+    <string name="gpu_fetch_error">Could not fetch online list: %1$s</string>
+    <string name="gpu_no_online">No compatible packages found.</string>
+    <string name="gpu_recommended_badge">★ Recommended</string>
+    <string name="gpu_download">Download</string>
+    <string name="gpu_downloading">Downloading… %1$d%%</string>
+    <string name="gpu_installed_badge">Installed</string>
+    <string name="gpu_download_ok">Installed %1$s</string>
+    <string name="gpu_download_fail">Download failed: %1$s</string>
+    <string name="gpu_restart_hint">Selected driver will be used the next time you start this Mac.</string>
+
+    <!-- Touch & Pointer / Startup / Storage -->
+    <string name="settings_section_input">Touch &amp; Pointer</string>
+    <string name="settings_touch_mode">Touch mode</string>
+    <string name="settings_trackpad_speed">Trackpad speed</string>
+    <string name="settings_reverse_scroll">Reverse scroll direction</string>
+    <string name="settings_reverse_scroll_note">Two-finger scroll moves content opposite to your fingers.</string>
+    <string name="settings_input_note">Direct touch: tap to click, drag, long-press to right-click, two-finger scroll. Trackpad: use the whole screen like a MacBook trackpad. You can also switch during a session via the ⋯ menu.</string>
+    <string name="settings_section_startup">Startup</string>
+    <string name="settings_verbose_boot">Verbose boot</string>
+    <string name="settings_verbose_boot_note">Show kernel boot logs instead of the Apple logo while starting macOS.</string>
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_storage_usage">%1$s used / %2$s</string>
+
+    <!-- Running session (MainActivity & SessionMenu) -->
+    <string name="boot_show_log">Show log</string>
+    <string name="boot_hide_log">Hide log</string>
+    <string name="boot_starting">Starting %1$s… %2$d s</string>
+    <string name="boot_missing_files">Cannot start: missing files in %1$s</string>
+    <string name="boot_shut_down">%1$s has shut down.</string>
+    <string name="boot_engine_stopped">Engine stopped.\n%1$s</string>
+    <string name="boot_restarting">Restarting…</string>
+    <string name="boot_restart_loop">Stopped after Mac restarted %1$d times in a row.</string>
+    <string name="boot_go_home">Home</string>
+
+    <string name="menu_keyboard">Keyboard</string>
+    <string name="menu_button">Menu</string>
+    <string name="menu_special_keys">Special keys</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_home">Home</string>
+    <string name="menu_running">Running</string>
+    <string name="menu_stopped">Stopped</string>
+    <string name="menu_status_format">Running · %1$s%2$s</string>
+    <string name="menu_shutdown">Shut Down…</string>
+    <string name="menu_force_stop">Force Stop</string>
+    <string name="menu_shutdown_hint">Shut Down presses the Mac\'s power button so macOS asks whether to Shut Down, Restart, or Sleep.</string>
+    <string name="dialog_force_stop_title">Force stop %1$s?</string>
+    <string name="dialog_force_stop_message">This is like unplugging power. Unsaved work in macOS will be lost and disk repair may be needed on next boot.</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_ok">OK</string>
+
+    <!-- KeyBar -->
+    <string name="key_copy">Copy</string>
+    <string name="key_paste">Paste</string>
+    <string name="key_undo">Undo</string>
+    <string name="key_lang2">ABC</string>
+    <string name="key_lang1">IME</string>
+
+    <!-- Foreground Service -->
+    <string name="service_channel_name">Running Mac</string>
+    <string name="service_running_title">Running %1$s</string>
+
+    <!-- New Mac (NewMacActivity) -->
+    <string name="home_new_mac">New Mac</string>
+    <string name="home_installing_open">Installing macOS… (open)</string>
+    <string name="new_title">New Mac</string>
+    <string name="new_subtitle">macOS from Apple, installed on a new virtual Mac</string>
+    <string name="new_section_macos">macOS</string>
+    <string name="new_section_mac">This Mac</string>
+    <string name="new_on_phone">On this phone · %1$s</string>
+    <string name="new_download">Download %1$s · %2$s</string>
+    <string name="new_note_recommended">Tested with Hamachi: recommended.</string>
+    <string name="new_note_untested">Not tested with Hamachi yet.</string>
+    <string name="new_disk">Disk</string>
+    <string name="new_keep_image">Keep the restore image</string>
+    <string name="new_keep_image_note">Keeps the downloaded image (about 20 GB) for installing again.</string>
+    <string name="new_note">The disk only takes what macOS writes (about 20 GB after installing). Installing takes about an hour; keep Hamachi open and the phone charging.</string>
+    <string name="new_install">Install</string>
+    <string name="new_no_space_title">Not enough space</string>
+    <string name="new_no_space">Installing %1$s needs about %2$s free; this phone has %3$s.</string>
+    <string name="new_busy_title">A Mac is running</string>
+    <string name="new_busy">Shut the running Mac down before installing a new one.</string>
+    <string name="inst_title">Installing</string>
+    <string name="inst_subtitle">%1$s on %2$s</string>
+    <string name="inst_starting">Starting…</string>
+    <string name="inst_keep_open">Keep Hamachi open. The screen stays on while it works.</string>
+    <string name="inst_rom">Getting the boot ROM</string>
+    <string name="inst_rom_detail">AVPBooter, from Apple</string>
+    <string name="inst_preparing">Preparing the Mac</string>
+    <string name="inst_downloading">Downloading %1$s</string>
+    <string name="inst_download_detail">%1$s of %2$s · %3$s MB/s</string>
+    <string name="inst_resuming">Interrupted (%1$s); resuming…</string>
+    <string name="inst_progress_detail">%1$d%% · %2$d min</string>
+    <string name="inst_minutes">%1$d min</string>
+    <string name="inst_step_finding">Finding the Mac</string>
+    <string name="inst_step_starting">Starting the installer</string>
+    <string name="inst_step_writing">Writing macOS</string>
+    <string name="inst_step_checking">Checking macOS</string>
+    <string name="inst_step_firmware">Installing firmware</string>
+    <string name="inst_step_system">Installing system files</string>
+    <string name="inst_step_other">Installing</string>
+    <string name="inst_done">Done</string>
+    <string name="inst_failed">Not installed</string>
+    <string name="inst_done_msg">%1$s is installed on %2$s. Start it from the home screen.</string>
+    <string name="inst_home">Back to Home</string>
+    <string name="inst_stop_title">Stop installing?</string>
+    <string name="inst_stop_msg">A download in progress is kept for next time; an install in progress is lost.</string>
+    <string name="inst_stop">Stop</string>
+    <string name="inst_keep_going">Keep going</string>
+    <string name="err_cancelled">Cancelled. The part downloaded is kept for next time.</string>
+    <string name="err_keep_download">Cannot keep the download.</string>
+    <string name="err_download_failed">The download kept failing.</string>
+    <string name="err_server">Apple\'s server answered %1$d.</string>
+    <string name="err_rom">The boot ROM could not be fetched from Apple. Is the phone online?</string>
+    <string name="err_restore_failed">The restore failed. Its log is install.log in the app\'s files.</string>
+    <string name="err_stopped">The Mac stopped during the restore.</string>
+    <string name="service_installing_title">Installing macOS on %1$s</string>
+    <string name="mem_legend">Green up to %1$s · yellow up to %2$s · red up to %3$s (this phone: %4$d GB)</string>
+    <string name="mem_safe">Safe: leaves Android and the GPU enough memory.</string>
+    <string name="mem_caution">Caution: works, but Android may close other apps.</string>
+    <string name="mem_risky">Not recommended: Android may stop the Mac when memory runs short.</string>
+    <string name="new_note_supported">Supported (graphics are built for macOS 26 and later), not tested on this version yet.</string>
+    <string name="new_note_untested_old">Not tested: graphics are built for macOS 26 and later, so the screen may stay dark.</string>
+    <string name="new_versions_count">%1$d versions</string>
+    <string name="new_version">Version</string>
+    <string name="new_on_phone_short">already on this phone</string>
+    <string name="new_download_short">%1$s download</string>
+    <string name="new_install_named">Install %1$s</string>
+    <string name="err_no_catalog">The list of macOS versions could not be read.</string>
+    <string name="stage_download">Download</string>
+    <string name="stage_prepare">Prepare (create the Mac, unpack the image)</string>
+    <string name="stage_write">Install macOS</string>
+    <string name="stage_finish">Finish (firmware, system files)</string>
+    <string name="stage_on_phone">Skipped: the image is already on this phone</string>
+    <string name="stage_about_net">About %1$d min at 25 MB/s (%2$s; depends on your connection)</string>
+    <string name="stage_about">About %1$d min</string>
+    <string name="stage_left">About %1$d min left</string>
+    <string name="inst_headline">Step %1$d of %2$d · about %3$d min left in all (estimate)</string>
+    <string name="menu_fit_screen">Fit screen</string>
+    <string name="fit_above_keyboard">Screen fitted above the keyboard</string>
+    <string name="fit_whole_window">Screen fitted to the window</string>
+</resources>
