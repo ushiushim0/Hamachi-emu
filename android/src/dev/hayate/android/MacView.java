@@ -61,7 +61,7 @@ final class MacView extends SurfaceView {
             click(1);
         } else {
             dragging = true;
-            Native.mouseButton(0, true);
+            Keys.mouseButton(0, true);
         }
     };
 
@@ -147,7 +147,7 @@ final class MacView extends SurfaceView {
                 lastAt = now;
                 if (dragging) {
                     // A second finger ends a drag; the gesture scrolls from here.
-                    Native.mouseButton(0, false);
+                    Keys.mouseButton(0, false);
                     dragging = false;
                 }
                 if (direct) Native.pointerTo(macX(lastX), macY(lastY)); // scroll what is under the fingers
@@ -164,7 +164,7 @@ final class MacView extends SurfaceView {
                         if (moved && !dragging && !longPressed) {
                             // A drag: the button goes down where the finger landed.
                             dragging = true;
-                            Native.mouseButton(0, true);
+                            Keys.mouseButton(0, true);
                         }
                         if (dragging) Native.pointerTo(macX(x), macY(y));
                     } else if (now - downAt < SETTLE_MS && !dragging) {
@@ -181,8 +181,8 @@ final class MacView extends SurfaceView {
                     scrollY += dy;
                     int sy = (int) (scrollY / step), sx = (int) (scrollX / step);
                     if (sy != 0 || sx != 0) {
-                        if (reverseScroll) Native.wheel(-sy, sx);
-                        else Native.wheel(sy, -sx);
+                        if (reverseScroll) Keys.wheel(-sy, sx);
+                        else Keys.wheel(sy, -sx);
                         scrollY -= sy * step;
                         scrollX -= sx * step;
                     }
@@ -203,7 +203,7 @@ final class MacView extends SurfaceView {
                 long held = now - downAt;
                 if (dragging) {
                     if (direct) Native.pointerTo(macX(e.getX()), macY(e.getY()));
-                    Native.mouseButton(0, false);
+                    Keys.mouseButton(0, false);
                 } else if (!moved && !longPressed && held < TAP_MS && e.getActionMasked() == MotionEvent.ACTION_UP) {
                     if (maxFingers == 1) {
                         click(0);
@@ -241,8 +241,8 @@ final class MacView extends SurfaceView {
     }
 
     private void click(int button) {
-        Native.mouseButton(button, true);
-        postDelayed(() -> Native.mouseButton(button, false), 30);
+        Keys.mouseButton(button, true);
+        postDelayed(() -> Keys.mouseButton(button, false), 30);
     }
 
     // ---- A mouse ----
@@ -291,7 +291,7 @@ final class MacView extends SurfaceView {
         int[] bits = {MotionEvent.BUTTON_PRIMARY, MotionEvent.BUTTON_SECONDARY, MotionEvent.BUTTON_TERTIARY};
         for (int b = 0; b < bits.length; b++) {
             boolean was = (mouseButtons & bits[b]) != 0, is = (state & bits[b]) != 0;
-            if (was != is) Native.mouseButton(b, is);
+            if (was != is) Keys.mouseButton(b, is);
         }
         mouseButtons = state;
     }
@@ -301,7 +301,7 @@ final class MacView extends SurfaceView {
         wheelY += e.getAxisValue(MotionEvent.AXIS_VSCROLL);
         wheelX += e.getAxisValue(MotionEvent.AXIS_HSCROLL);
         int dy = (int) wheelY, dx = (int) wheelX;
-        if (dy != 0 || dx != 0) Native.wheel(dy, dx);
+        if (dy != 0 || dx != 0) Keys.wheel(dy, dx);
         wheelY -= dy;
         wheelX -= dx;
     }
