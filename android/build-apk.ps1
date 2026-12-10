@@ -9,7 +9,7 @@ $repo=Split-Path -Parent $here
 #   ANDROID_NDK_HOME      the Android NDK r28c
 #   HAYATE_KEYS           where the signing key is kept (made there on the first build)
 # HAYATE_RELEASE=1: a release build (not debuggable, no debugging intents from other apps, no m2v
-# bridge); HAYATE_VERSION_CODE / HAYATE_VERSION_NAME: its version (default 1 / 0.1.0).
+# bridge); HAYATE_VERSION_CODE / HAYATE_VERSION_NAME: its version (default 2 / 0.1.1).
 $dev=Split-Path -Parent $repo
 $tools=if($env:HAYATE_ANDROID_TOOLS){$env:HAYATE_ANDROID_TOOLS}else{Join-Path $dev 'fold-display\tools'}
 $env:JAVA_HOME=Join-Path $tools 'jdk'
@@ -19,8 +19,8 @@ $jar=Join-Path $tools 'android-sdk\platforms\android-36\android.jar'
 $ndk=if($env:ANDROID_NDK_HOME){$env:ANDROID_NDK_HOME}else{Join-Path $dev 'henge-android\toolchain\android-ndk-r28c'}
 $ndkbin=Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin'
 $release=[bool]$env:HAYATE_RELEASE
-$versionCode=if($env:HAYATE_VERSION_CODE){$env:HAYATE_VERSION_CODE}else{'1'}
-$versionName=if($env:HAYATE_VERSION_NAME){$env:HAYATE_VERSION_NAME}else{'0.1.0'}
+$versionCode=if($env:HAYATE_VERSION_CODE){$env:HAYATE_VERSION_CODE}else{'2'}
+$versionName=if($env:HAYATE_VERSION_NAME){$env:HAYATE_VERSION_NAME}else{'0.1.1'}
 # HAYATE_LIB: another engine's libhayate.so (Henge's: make -f android/Makefile ... hayate-lib in henge-android/henge)
 $lib=if($env:HAYATE_LIB){$env:HAYATE_LIB}else{Join-Path $repo 'target\aarch64-linux-android\release\libhayate.so'}
 if(-not (Test-Path $lib)){ throw "no ${lib}: cargo build --release --target aarch64-linux-android -p hayate-android" }
