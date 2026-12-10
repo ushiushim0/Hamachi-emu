@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hamachi</string>
+
+    <!-- Home screen -->
+    <string name="home_subtitle">在 %1$s 上运行的虚拟 Mac</string>
+    <string name="home_section_macs">Mac</string>
+    <string name="home_section_controls">操作说明</string>
+    <string name="home_empty">尚无 Mac。轻点“新建 Mac”，即可将 Apple 的 macOS 安装到新的虚拟 Mac 上。</string>
+    <string name="home_controls_help">直接触控：点按即单击，直接拖动，长按右键，双指滚动，双指点按右键，三指点按呼出键盘。\n触控板：单指移动指针，点按单击，长按后拖动。\n点击右下角 ⋯ 可打开键盘、特殊键 (⌘ ⌥ ⌃ Esc 等)、切换输入模式、设置与关机。也可直接使用实体键盘和鼠标。</string>
+    <string name="home_running_badge">● 运行中</string>
+    <string name="home_disk_usage">磁盘已用 %1$s / %2$s</string>
+    <string name="home_cannot_start">无法启动：%1$s</string>
+    <string name="home_another_running">另一台 Mac 正在运行，请先将其关闭。</string>
+    <string name="home_open">打开</string>
+    <string name="home_start">启动</string>
+    <string name="home_settings">设置</string>
+
+    <!-- Machines / summaries -->
+    <string name="missing_file">缺少 %1$s</string>
+    <string name="summary_format">内存 %1$s · 屏幕 %2$d×%3$d%4$s · %5$s</string>
+    <string name="touch_direct">直接触控</string>
+    <string name="touch_trackpad">触控板</string>
+
+    <!-- Settings screen -->
+    <string name="settings_running_note">此 Mac 正在运行。内存、启动和 GPU 驱动设置将在下次启动时生效；自适应屏幕尺寸和输入设置会立即生效。</string>
+    <string name="settings_section_name">名称</string>
+    <string name="settings_name_hint">名称</string>
+    <string name="settings_section_memory">内存</string>
+    <string name="settings_macos_memory">macOS 内存</string>
+    <string name="settings_memory_note">本机总内存为 %1$d GB，需要为 Android 和 GPU 预留空间。分配过多可能导致 Android 强制终止 Mac。建议：%2$d GB。</string>
+    <string name="settings_section_display">显示</string>
+    <string name="settings_resolution">分辨率</string>
+    <string name="settings_res_standard">标准</string>
+    <string name="settings_res_sharp">高清</string>
+    <string name="settings_res_wide">1920 × 1080</string>
+    <string name="settings_adaptive_title">自适应屏幕尺寸</string>
+    <string name="settings_adaptive_note">在旋转屏幕、折叠/展开或调整窗口大小时自动调整 macOS 分辨率。</string>
+    <string name="settings_display_note_base">%1$d × %2$d%3$s。</string>
+    <string name="settings_display_note_next_boot"> 下次启动时生效。</string>
+    <string name="settings_display_note_adaptive"> 自动适配当前窗口尺寸。</string>
+    <string name="settings_display_note_sharp"> 文字更清晰，但渲染和内存开销约为 2 倍。</string>
+    <string name="settings_display_note_standard"> 匹配当前屏幕比例，负载与 1920 × 1080 相近。</string>
+
+    <!-- GPU Driver settings -->
+    <string name="settings_section_gpu">GPU 驱动</string>
+    <string name="settings_gpu_driver">Vulkan 驱动</string>
+    <string name="settings_gpu_manage">管理外部 GPU 驱动 (Turnip / 自定义)</string>
+    <string name="settings_gpu_system_default">系统默认</string>
+    <string name="settings_gpu_detected">检测到的 GPU：%1$s (Vulkan %2$s)</string>
+    <string name="settings_gpu_note">高通 Adreno GPU 可加载外部 Vulkan 驱动（如 AdrenoTools 格式的 Mesa Turnip）。若自定义驱动初始化失败，Hamachi 将自动安全回退至系统默认驱动。</string>
+
+    <!-- GPU Driver Manager Activity -->
+    <string name="gpu_title">GPU 驱动</string>
+    <string name="gpu_subtitle_unknown">正在检测 Vulkan GPU…</string>
+    <string name="gpu_section_hardware">设备 GPU</string>
+    <string name="gpu_hw_adreno_8xx">Adreno 8xx (Gen 8) — 支持实验性 A8xx Turnip 与系统默认驱动</string>
+    <string name="gpu_hw_adreno_7xx">Adreno 7xx — 支持 Mesa Turnip 与高通 AdrenoTools 驱动</string>
+    <string name="gpu_hw_adreno_6xx">Adreno 6xx — 支持 Mesa Turnip 与高通 AdrenoTools 驱动</string>
+    <string name="gpu_hw_adreno_other">Qualcomm Adreno — 支持 AdrenoTools 驱动</string>
+    <string name="gpu_hw_non_adreno">非 Adreno GPU — 推荐使用系统默认驱动。Turnip 仅适用于高通 Adreno，但仍可导入独立 .so 驱动。</string>
+    <string name="gpu_section_installed">已安装的驱动</string>
+    <string name="gpu_active_badge">当前使用</string>
+    <string name="gpu_use">使用</string>
+    <string name="gpu_delete">删除</string>
+    <string name="gpu_delete_confirm">确定删除驱动“%1$s”？</string>
+    <string name="gpu_import_btn">导入 .zip / .so</string>
+    <string name="gpu_import_ok">已导入：%1$s</string>
+    <string name="gpu_import_fail">导入失败：%1$s</string>
+    <string name="gpu_section_online">下载驱动 (GitHub)</string>
+    <string name="gpu_refresh">刷新</string>
+    <string name="gpu_loading">正在从 GitHub 获取驱动列表…</string>
+    <string name="gpu_fetch_error">无法获取在线列表：%1$s</string>
+    <string name="gpu_no_online">未找到兼容的驱动包。</string>
+    <string name="gpu_recommended_badge">★ 推荐</string>
+    <string name="gpu_download">下载</string>
+    <string name="gpu_downloading">下载中… %1$d%%</string>
+    <string name="gpu_installed_badge">已安装</string>
+    <string name="gpu_download_ok">已安装：%1$s</string>
+    <string name="gpu_download_fail">下载失败：%1$s</string>
+    <string name="gpu_restart_hint">所选驱动将在下次启动此 Mac 时生效。</string>
+
+    <!-- Touch & Pointer / Startup / Storage -->
+    <string name="settings_section_input">触控与指针</string>
+    <string name="settings_touch_mode">触控模式</string>
+    <string name="settings_trackpad_speed">触控板速度</string>
+    <string name="settings_reverse_scroll">反转滚动方向</string>
+    <string name="settings_reverse_scroll_note">双指滚动时页面移动方向与手指相反。</string>
+    <string name="settings_input_note">直接触控：点按即单击、拖动、长按右键、双指滚动。触控板：像 MacBook 触控板一样使用整个屏幕。运行中也可通过 ⋯ 菜单随时切换。</string>
+    <string name="settings_section_startup">启动</string>
+    <string name="settings_verbose_boot">详细启动日志</string>
+    <string name="settings_verbose_boot_note">启动 macOS 时显示内核日志而非 Apple 标志。</string>
+    <string name="settings_section_storage">存储</string>
+    <string name="settings_storage_usage">已用 %1$s / %2$s</string>
+
+    <!-- Running session (MainActivity & SessionMenu) -->
+    <string name="boot_show_log">显示日志</string>
+    <string name="boot_hide_log">隐藏日志</string>
+    <string name="boot_starting">正在启动 %1$s… %2$d 秒</string>
+    <string name="boot_missing_files">无法启动：%1$s 中缺少必要文件</string>
+    <string name="boot_shut_down">%1$s 已关机。</string>
+    <string name="boot_engine_stopped">引擎已停止。\n%1$s</string>
+    <string name="boot_restarting">正在重新启动…</string>
+    <string name="boot_restart_loop">Mac 连续重启 %1$d 次，已停止。</string>
+    <string name="boot_go_home">返回主页</string>
+
+    <string name="menu_keyboard">键盘</string>
+    <string name="menu_button">菜单</string>
+    <string name="menu_special_keys">特殊键</string>
+    <string name="menu_settings">设置</string>
+    <string name="menu_home">主页</string>
+    <string name="menu_running">运行中</string>
+    <string name="menu_stopped">已停止</string>
+    <string name="menu_status_format">运行中 · %1$s%2$s</string>
+    <string name="menu_shutdown">关机…</string>
+    <string name="menu_force_stop">强制停止</string>
+    <string name="menu_shutdown_hint">关机与按下 Mac 电源键相同，macOS 会弹出“关机、重新启动、睡眠”选项。</string>
+    <string name="dialog_force_stop_title">强制停止 %1$s？</string>
+    <string name="dialog_force_stop_message">这相当于直接断电。macOS 中未保存的数据将会丢失，下次启动可能需要修复磁盘。</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="dialog_ok">确定</string>
+
+    <!-- KeyBar -->
+    <string name="key_copy">复制</string>
+    <string name="key_paste">粘贴</string>
+    <string name="key_undo">撤销</string>
+    <string name="key_lang2">英文</string>
+    <string name="key_lang1">中文</string>
+
+    <!-- Foreground Service -->
+    <string name="service_channel_name">运行中的 Mac</string>
+    <string name="service_running_title">正在运行 %1$s</string>
+
+    <!-- New Mac (NewMacActivity) -->
+    <string name="home_new_mac">新建 Mac</string>
+    <string name="home_installing_open">正在安装 macOS…（打开）</string>
+    <string name="new_title">新建 Mac</string>
+    <string name="new_subtitle">将 Apple 的 macOS 安装到新的虚拟 Mac 上</string>
+    <string name="new_section_macos">macOS</string>
+    <string name="new_section_mac">此 Mac</string>
+    <string name="new_on_phone">已在本机 · %1$s</string>
+    <string name="new_download">下载 %1$s · %2$s</string>
+    <string name="new_note_recommended">已在 Hamachi 上测试：推荐。</string>
+    <string name="new_note_untested">尚未在 Hamachi 上测试。</string>
+    <string name="new_disk">磁盘</string>
+    <string name="new_keep_image">保留恢复映像</string>
+    <string name="new_keep_image_note">保留下载的映像（约 20 GB），以便再次安装。</string>
+    <string name="new_note">磁盘只占用 macOS 写入的空间（安装后约 20 GB）。安装约需 1 小时；请保持 Hamachi 打开并为手机充电。</string>
+    <string name="new_install">安装</string>
+    <string name="new_no_space_title">存储空间不足</string>
+    <string name="new_no_space">安装 %1$s 需要约 %2$s 可用空间；本机只有 %3$s。</string>
+    <string name="new_busy_title">有 Mac 正在运行</string>
+    <string name="new_busy">请先关闭正在运行的 Mac，再安装新的 Mac。</string>
+    <string name="inst_title">正在安装</string>
+    <string name="inst_subtitle">在 %2$s 上安装 %1$s</string>
+    <string name="inst_starting">正在开始…</string>
+    <string name="inst_keep_open">请保持 Hamachi 打开。工作期间屏幕保持常亮。</string>
+    <string name="inst_rom">正在获取启动 ROM</string>
+    <string name="inst_rom_detail">AVPBooter（来自 Apple）</string>
+    <string name="inst_preparing">正在准备 Mac</string>
+    <string name="inst_downloading">正在下载 %1$s</string>
+    <string name="inst_download_detail">%1$s / %2$s · %3$s MB/秒</string>
+    <string name="inst_resuming">已中断（%1$s）；正在继续…</string>
+    <string name="inst_progress_detail">%1$d%% · 已用 %2$d 分钟</string>
+    <string name="inst_minutes">已用 %1$d 分钟</string>
+    <string name="inst_step_finding">正在查找 Mac</string>
+    <string name="inst_step_starting">正在启动安装器</string>
+    <string name="inst_step_writing">正在写入 macOS</string>
+    <string name="inst_step_checking">正在检查 macOS</string>
+    <string name="inst_step_firmware">正在安装固件</string>
+    <string name="inst_step_system">正在安装系统文件</string>
+    <string name="inst_step_other">正在安装</string>
+    <string name="inst_done">完成</string>
+    <string name="inst_failed">未安装</string>
+    <string name="inst_done_msg">已在 %2$s 上安装 %1$s。可从主屏幕启动。</string>
+    <string name="inst_home">返回主页</string>
+    <string name="inst_stop_title">停止安装？</string>
+    <string name="inst_stop_msg">进行中的下载会保留到下次；进行中的安装将丢失。</string>
+    <string name="inst_stop">停止</string>
+    <string name="inst_keep_going">继续</string>
+    <string name="err_cancelled">已取消。已下载的部分会保留到下次。</string>
+    <string name="err_keep_download">无法保存下载的文件。</string>
+    <string name="err_download_failed">下载多次失败。</string>
+    <string name="err_server">Apple 服务器返回了 %1$d。</string>
+    <string name="err_rom">无法从 Apple 获取启动 ROM。手机是否已联网？</string>
+    <string name="err_restore_failed">恢复失败。日志为应用文件中的 install.log。</string>
+    <string name="err_stopped">恢复过程中 Mac 停止了。</string>
+    <string name="service_installing_title">正在为 %1$s 安装 macOS</string>
+    <string name="mem_legend">绿色至 %1$s · 黄色至 %2$s · 红色至 %3$s（本机 %4$d GB）</string>
+    <string name="mem_safe">安全：为 Android 和 GPU 留有足够内存。</string>
+    <string name="mem_caution">注意：可以运行，但 Android 可能会关闭其他应用。</string>
+    <string name="mem_risky">不推荐：内存不足时 Android 可能会停止 Mac。</string>
+    <string name="new_note_supported">支持（图形面向 macOS 26 及更高版本），此版本尚未测试。</string>
+    <string name="new_note_untested_old">未测试：图形面向 macOS 26 及更高版本，可能无法显示画面。</string>
+    <string name="new_versions_count">%1$d 个版本</string>
+    <string name="new_version">版本</string>
+    <string name="new_on_phone_short">已在本机上</string>
+    <string name="new_download_short">下载 %1$s</string>
+    <string name="new_install_named">安装 %1$s</string>
+    <string name="err_no_catalog">无法读取 macOS 版本列表。</string>
+    <string name="stage_download">下载</string>
+    <string name="stage_prepare">准备（创建 Mac、解开映像）</string>
+    <string name="stage_write">安装 macOS</string>
+    <string name="stage_finish">收尾（固件、系统文件）</string>
+    <string name="stage_on_phone">已跳过：映像已在本机上</string>
+    <string name="stage_about_net">按 25 MB/秒约 %1$d 分钟（%2$s，取决于网络速度）</string>
+    <string name="stage_about">约 %1$d 分钟</string>
+    <string name="stage_left">剩余约 %1$d 分钟</string>
+    <string name="inst_headline">第 %1$d / %2$d 步 · 总共剩余约 %3$d 分钟（估计）</string>
+    <string name="menu_fit_screen">适配画面</string>
+    <string name="fit_above_keyboard">画面已适配到键盘上方</string>
+    <string name="fit_whole_window">画面已适配到整个窗口</string>
+</resources>

@@ -1,0 +1,9 @@
+[package]
+name = "hayate-mem"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Hayate's guest memory: RAM, stage-1 page-table walks, and guest VAs through host-MMU windows"
+
+[dependencies]
+libc = "0.2"

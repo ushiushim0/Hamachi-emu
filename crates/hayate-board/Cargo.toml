@@ -1,0 +1,10 @@
+[package]
+name = "hayate-board"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Hayate's vmapple board: the MMIO bus, interrupts, guest memory for DMA, and the devices"
+
+[dependencies]
+aes = "0.8"
+getrandom = "0.2"

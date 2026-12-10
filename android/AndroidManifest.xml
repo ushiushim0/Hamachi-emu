@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hamachi (development name Hayate): a virtual Mac on Android (libhayate.so). Debuggable, so that
+     `adb shell run-as dev.hayate.android` can reach its files (the machine lives in them). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.hayate.android">
+    <!-- Loopback + external GPU driver downloads (e.g. Mesa Turnip from GitHub Releases). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Microphone capture forwarded to macOS via virtio-snd input stream (optional; falls back to silence). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- A running Mac's process stays in the foreground (MacService), not cached and killed first. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:debuggable="true"
+        android:extractNativeLibs="true"
+        android:hasCode="true"
+        android:largeHeap="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <!-- The home screen: the Macs and their settings. -->
+        <activity
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".MacSettingsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode" />
+        <activity
+            android:name=".GpuDriversActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode" />
+        <!-- A new Mac: installing macOS runs that Mac, so in the Macs' own process, as a session does;
+             in the app's own task (over Home), not a window of its own. -->
+        <activity
+            android:name=".NewMacActivity"
+            android:exported="false"
+            android:process=":vm"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode" />
+        <!-- The Mac: its own process (the engine holds one machine per process) and task. Exported so
+             `adb shell am start -n dev.hayate.android/.MainActivity` can start one. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:process=":vm"
+            android:taskAffinity="dev.hayate.android.vm"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
+            android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+            <!-- Debugging: keys by their evdev codes (extras "code", "down", "keys"), from adb. -->
+            <intent-filter>
+                <action android:name="dev.hayate.android.KEY" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".MacService"
+            android:exported="false"
+            android:process=":vm"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A virtual machine the user runs: its guest keeps running while another app is in front." />
+        </service>
+    </application>
+</manifest>

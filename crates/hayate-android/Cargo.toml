@@ -1,0 +1,15 @@
+[package]
+name = "hayate-android"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "The Hayate app's engine: libhayate.so, JNI for dev.hayate.android.Native"
+
+[lib]
+name = "hayate"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+libc = "0.2"
+hayate-vm = { path = "../hayate-vm" }
+hayate-board = { path = "../hayate-board" }

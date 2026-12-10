@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hamachi</string>
+
+    <!-- Home screen -->
+    <string name="home_subtitle">この %1$s で動く仮想 Mac</string>
+    <string name="home_section_macs">Mac</string>
+    <string name="home_section_controls">操作</string>
+    <string name="home_empty">Mac がまだありません。「新しい Mac」から、Apple の macOS を新しい仮想 Mac にインストールできます。</string>
+    <string name="home_controls_help">直接タッチ: タップでクリック、そのままドラッグ、長押しで右クリック、2本指で上下左右にスクロール、2本指タップで右クリック、3本指タップでキーボード。\nトラックパッド: 1本指でポインタを動かし、タップでクリック、長押ししてからドラッグ。\n右下の ⋯ からキーボード、特殊キー (⌘ ⌥ ⌃ Esc など)、入力方式の切り替え、終了ができます。ハードウェアのキーボードとマウスもそのまま使えます。</string>
+    <string name="home_running_badge">● 実行中</string>
+    <string name="home_disk_usage">ディスク %1$s 使用 / %2$s</string>
+    <string name="home_cannot_start">起動できません: %1$s</string>
+    <string name="home_another_running">別の Mac が実行中です。終了してから起動してください。</string>
+    <string name="home_open">開く</string>
+    <string name="home_start">起動</string>
+    <string name="home_settings">設定</string>
+
+    <!-- Machines / summaries -->
+    <string name="missing_file">%1$s がありません</string>
+    <string name="summary_format">メモリ %1$s · 画面 %2$d×%3$d%4$s · %5$s</string>
+    <string name="touch_direct">直接タッチ</string>
+    <string name="touch_trackpad">トラックパッド</string>
+
+    <!-- Settings screen -->
+    <string name="settings_running_note">この Mac は実行中です。メモリ、起動、GPU ドライバの設定は次に起動したときに反映されます。アダプティブ画面サイズと入力設定はすぐ反映されます。</string>
+    <string name="settings_section_name">名前</string>
+    <string name="settings_name_hint">名前</string>
+    <string name="settings_section_memory">メモリ</string>
+    <string name="settings_macos_memory">macOS のメモリ</string>
+    <string name="settings_memory_note">この端末のメモリ %1$d GB のうち、Android と GPU の分を残す必要があります。多すぎると Android が Mac を強制終了します。推奨: %2$d GB。</string>
+    <string name="settings_section_display">画面</string>
+    <string name="settings_resolution">解像度</string>
+    <string name="settings_res_standard">標準</string>
+    <string name="settings_res_sharp">高精細</string>
+    <string name="settings_res_wide">1920 × 1080</string>
+    <string name="settings_adaptive_title">アダプティブ画面サイズ</string>
+    <string name="settings_adaptive_note">画面の回転・折りたたみ・ウィンドウサイズ変更に合わせて macOS の解像度を自動調整します。</string>
+    <string name="settings_display_note_base">%1$d × %2$d%3$s。</string>
+    <string name="settings_display_note_next_boot"> 次の起動から反映されます。</string>
+    <string name="settings_display_note_adaptive"> ウィンドウサイズに合わせて自動追従します。</string>
+    <string name="settings_display_note_sharp"> 文字はくっきりしますが、描画とメモリの負荷が約2倍になります。</string>
+    <string name="settings_display_note_standard"> この画面の形に合わせ、1920 × 1080 と同じくらいの負荷です。</string>
+
+    <!-- GPU Driver settings -->
+    <string name="settings_section_gpu">GPU ドライバ</string>
+    <string name="settings_gpu_driver">Vulkan ドライバ</string>
+    <string name="settings_gpu_manage">外部 GPU ドライバ管理 (Turnip / カスタム)</string>
+    <string name="settings_gpu_system_default">システム標準</string>
+    <string name="settings_gpu_detected">検出された GPU: %1$s (Vulkan %2$s)</string>
+    <string name="settings_gpu_note">Qualcomm Adreno GPU では外部 Vulkan ドライバ (AdrenoTools 形式の Mesa Turnip 等) を読み込めます。初期化に失敗した場合は自動的にシステム標準へフォールバックします。</string>
+
+    <!-- GPU Driver Manager Activity -->
+    <string name="gpu_title">GPU ドライバ</string>
+    <string name="gpu_subtitle_unknown">Vulkan GPU を検出中…</string>
+    <string name="gpu_section_hardware">端末の GPU</string>
+    <string name="gpu_hw_adreno_8xx">Adreno 8xx (Gen 8) — A8xx 向け実験的 Turnip およびシステム標準に対応</string>
+    <string name="gpu_hw_adreno_7xx">Adreno 7xx — Mesa Turnip および Qualcomm AdrenoTools ドライバに対応</string>
+    <string name="gpu_hw_adreno_6xx">Adreno 6xx — Mesa Turnip および Qualcomm AdrenoTools ドライバに対応</string>
+    <string name="gpu_hw_adreno_other">Qualcomm Adreno — AdrenoTools ドライバに対応</string>
+    <string name="gpu_hw_non_adreno">非 Adreno GPU — システム標準を推奨します。Turnip は Qualcomm Adreno 専用ですが、単体 .so ドライバのインポートは可能です。</string>
+    <string name="gpu_section_installed">インストール済みドライバ</string>
+    <string name="gpu_active_badge">使用中</string>
+    <string name="gpu_use">使用</string>
+    <string name="gpu_delete">削除</string>
+    <string name="gpu_delete_confirm">ドライバ「%1$s」を削除しますか？</string>
+    <string name="gpu_import_btn">.zip / .so をインポート</string>
+    <string name="gpu_import_ok">インポートしました: %1$s</string>
+    <string name="gpu_import_fail">インポート失敗: %1$s</string>
+    <string name="gpu_section_online">ドライバをダウンロード (GitHub)</string>
+    <string name="gpu_refresh">更新</string>
+    <string name="gpu_loading">GitHub からドライバ一覧を取得中…</string>
+    <string name="gpu_fetch_error">一覧の取得に失敗しました: %1$s</string>
+    <string name="gpu_no_online">対応するパッケージが見つかりませんでした。</string>
+    <string name="gpu_recommended_badge">★ 推奨</string>
+    <string name="gpu_download">ダウンロード</string>
+    <string name="gpu_downloading">ダウンロード中… %1$d%%</string>
+    <string name="gpu_installed_badge">導入済</string>
+    <string name="gpu_download_ok">インストールしました: %1$s</string>
+    <string name="gpu_download_fail">ダウンロード失敗: %1$s</string>
+    <string name="gpu_restart_hint">選択したドライバは次回 Mac を起動したときに適用されます。</string>
+
+    <!-- Touch & Pointer / Startup / Storage -->
+    <string name="settings_section_input">タッチとポインタ</string>
+    <string name="settings_touch_mode">タッチ操作</string>
+    <string name="settings_trackpad_speed">トラックパッドの速さ</string>
+    <string name="settings_reverse_scroll">スクロール方向を逆にする</string>
+    <string name="settings_reverse_scroll_note">2本指のスクロールで内容が指と逆に動きます。</string>
+    <string name="settings_input_note">直接タッチ: 触れた場所をクリック、ドラッグ、長押しで右クリック、2本指でスクロール。トラックパッド: 画面全体を MacBook のトラックパッドのように使います。実行中も ⋯ メニューで切り替えられます。</string>
+    <string name="settings_section_startup">起動</string>
+    <string name="settings_verbose_boot">詳細な起動表示</string>
+    <string name="settings_verbose_boot_note">macOS の起動中、Apple ロゴの代わりにログを表示します。</string>
+    <string name="settings_section_storage">ストレージ</string>
+    <string name="settings_storage_usage">%1$s 使用 / %2$s</string>
+
+    <!-- Running session (MainActivity & SessionMenu) -->
+    <string name="boot_show_log">ログを表示</string>
+    <string name="boot_hide_log">ログを隠す</string>
+    <string name="boot_starting">%1$s を起動中… %2$d 秒</string>
+    <string name="boot_missing_files">起動できません: %1$s にファイルが足りません</string>
+    <string name="boot_shut_down">%1$s はシステム終了しました。</string>
+    <string name="boot_engine_stopped">エンジンが停止しました。\n%1$s</string>
+    <string name="boot_restarting">再起動しています…</string>
+    <string name="boot_restart_loop">Mac が続けて %1$d 回再起動したため停止しました。</string>
+    <string name="boot_go_home">ホームへ</string>
+
+    <string name="menu_keyboard">キーボード</string>
+    <string name="menu_button">メニュー</string>
+    <string name="menu_special_keys">特殊キー</string>
+    <string name="menu_settings">設定</string>
+    <string name="menu_home">ホーム</string>
+    <string name="menu_running">実行中</string>
+    <string name="menu_stopped">停止</string>
+    <string name="menu_status_format">実行中 · %1$s%2$s</string>
+    <string name="menu_shutdown">システム終了…</string>
+    <string name="menu_force_stop">強制終了</string>
+    <string name="menu_shutdown_hint">システム終了は Mac の電源ボタンと同じく、macOS に「システム終了・再起動・スリープ」を尋ねさせます。</string>
+    <string name="dialog_force_stop_title">%1$s を強制終了しますか？</string>
+    <string name="dialog_force_stop_message">電源を抜くのと同じです。macOS で保存していない内容は失われ、次の起動でディスクの修復が必要になることがあります。</string>
+    <string name="dialog_cancel">キャンセル</string>
+    <string name="dialog_ok">OK</string>
+
+    <!-- KeyBar -->
+    <string name="key_copy">コピー</string>
+    <string name="key_paste">ペースト</string>
+    <string name="key_undo">取り消し</string>
+    <string name="key_lang2">英数</string>
+    <string name="key_lang1">かな</string>
+
+    <!-- Foreground Service -->
+    <string name="service_channel_name">実行中の Mac</string>
+    <string name="service_running_title">%1$s を実行中</string>
+
+    <!-- New Mac (NewMacActivity) -->
+    <string name="home_new_mac">新しい Mac</string>
+    <string name="home_installing_open">macOS をインストール中…（開く）</string>
+    <string name="new_title">新しい Mac</string>
+    <string name="new_subtitle">Apple の macOS を新しい仮想 Mac にインストールします</string>
+    <string name="new_section_macos">macOS</string>
+    <string name="new_section_mac">この Mac</string>
+    <string name="new_on_phone">この端末にあります · %1$s</string>
+    <string name="new_download">ダウンロード %1$s · %2$s</string>
+    <string name="new_note_recommended">Hamachi で動作確認済み：おすすめです。</string>
+    <string name="new_note_untested">Hamachi ではまだ動作確認していません。</string>
+    <string name="new_disk">ディスク</string>
+    <string name="new_keep_image">復元イメージを残す</string>
+    <string name="new_keep_image_note">ダウンロードしたイメージ（約 20 GB）を、再インストール用に残します。</string>
+    <string name="new_note">ディスクは macOS が書き込んだ分だけ使います（インストール直後で約 20 GB）。インストールには約 1 時間かかります。Hamachi を開いたまま、充電しながらお待ちください。</string>
+    <string name="new_install">インストール</string>
+    <string name="new_no_space_title">空き容量が足りません</string>
+    <string name="new_no_space">%1$s のインストールには約 %2$s の空きが必要です。この端末の空きは %3$s です。</string>
+    <string name="new_busy_title">Mac が実行中です</string>
+    <string name="new_busy">新しい Mac をインストールする前に、実行中の Mac をシステム終了してください。</string>
+    <string name="inst_title">インストール中</string>
+    <string name="inst_subtitle">%2$s に %1$s</string>
+    <string name="inst_starting">開始しています…</string>
+    <string name="inst_keep_open">Hamachi を開いたままにしてください。作業中は画面が消えません。</string>
+    <string name="inst_rom">起動 ROM を取得中</string>
+    <string name="inst_rom_detail">AVPBooter（Apple から）</string>
+    <string name="inst_preparing">Mac を準備中</string>
+    <string name="inst_downloading">%1$s をダウンロード中</string>
+    <string name="inst_download_detail">%1$s / %2$s · %3$s MB/秒</string>
+    <string name="inst_resuming">中断しました（%1$s）。再開しています…</string>
+    <string name="inst_progress_detail">%1$d%% · %2$d 分経過</string>
+    <string name="inst_minutes">%1$d 分経過</string>
+    <string name="inst_step_finding">Mac を探しています</string>
+    <string name="inst_step_starting">インストーラーを起動中</string>
+    <string name="inst_step_writing">macOS を書き込み中</string>
+    <string name="inst_step_checking">macOS を検証中</string>
+    <string name="inst_step_firmware">ファームウェアをインストール中</string>
+    <string name="inst_step_system">システムファイルをインストール中</string>
+    <string name="inst_step_other">インストール中</string>
+    <string name="inst_done">完了</string>
+    <string name="inst_failed">インストールできませんでした</string>
+    <string name="inst_done_msg">%2$s に %1$s をインストールしました。ホーム画面から起動できます。</string>
+    <string name="inst_home">ホームに戻る</string>
+    <string name="inst_stop_title">インストールを中止しますか？</string>
+    <string name="inst_stop_msg">ダウンロード途中のデータは次回のために残します。インストール途中の Mac は削除されます。</string>
+    <string name="inst_stop">中止</string>
+    <string name="inst_keep_going">続ける</string>
+    <string name="err_cancelled">中止しました。ダウンロード済みの部分は次回のために残しています。</string>
+    <string name="err_keep_download">ダウンロードしたファイルを保存できません。</string>
+    <string name="err_download_failed">ダウンロードが何度も失敗しました。</string>
+    <string name="err_server">Apple のサーバーがエラー %1$d を返しました。</string>
+    <string name="err_rom">Apple から起動 ROM を取得できませんでした。インターネットに接続されていますか？</string>
+    <string name="err_restore_failed">復元に失敗しました。ログはアプリのファイル内の install.log にあります。</string>
+    <string name="err_stopped">復元中に Mac が停止しました。</string>
+    <string name="service_installing_title">%1$s に macOS をインストール中</string>
+    <string name="mem_legend">緑 %1$s まで · 黄 %2$s まで · 赤 %3$s まで（この端末 %4$d GB）</string>
+    <string name="mem_safe">安全：Android と GPU に十分なメモリが残ります。</string>
+    <string name="mem_caution">注意：動きますが、Android がほかのアプリを閉じることがあります。</string>
+    <string name="mem_risky">おすすめしません：メモリが足りなくなると Android が Mac を止めることがあります。</string>
+    <string name="new_note_supported">対応（グラフィックスは macOS 26 以降向け）。このバージョンはまだ動作確認していません。</string>
+    <string name="new_note_untested_old">未確認：グラフィックスは macOS 26 以降向けのため、画面が出ない可能性があります。</string>
+    <string name="new_versions_count">%1$d 個のバージョン</string>
+    <string name="new_version">バージョン</string>
+    <string name="new_on_phone_short">この端末にあります</string>
+    <string name="new_download_short">ダウンロード %1$s</string>
+    <string name="new_install_named">%1$s をインストール</string>
+    <string name="err_no_catalog">macOS のバージョン一覧を読み込めませんでした。</string>
+    <string name="stage_download">ダウンロード</string>
+    <string name="stage_prepare">準備（Mac の作成・イメージの展開）</string>
+    <string name="stage_write">macOS のインストール</string>
+    <string name="stage_finish">仕上げ（ファームウェア・システムファイル）</string>
+    <string name="stage_on_phone">スキップ：イメージはこの端末にあります</string>
+    <string name="stage_about_net">25 MB/秒で約 %1$d 分（%2$s・回線速度によります）</string>
+    <string name="stage_about">約 %1$d 分</string>
+    <string name="stage_left">残り約 %1$d 分</string>
+    <string name="inst_headline">ステップ %1$d / %2$d · 全体の残り約 %3$d 分（目安）</string>
+    <string name="menu_fit_screen">画面を合わせる</string>
+    <string name="fit_above_keyboard">画面をキーボードの上に合わせました</string>
+    <string name="fit_whole_window">画面をウィンドウ全体に合わせました</string>
+</resources>
