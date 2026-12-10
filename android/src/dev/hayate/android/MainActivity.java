@@ -62,6 +62,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // The whole screen, camera cutout included: by default a landscape window with its bars
+        // hidden leaves the cutout's edge black, and the Mac's screen size came from the full bounds.
+        WindowManager.LayoutParams wl = getWindow().getAttributes();
+        wl.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        getWindow().setAttributes(wl);
         getWindow().setStatusBarColor(0xff000000);
         getWindow().setNavigationBarColor(0xff000000);
         root = new FrameLayout(this) {
@@ -226,6 +231,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (dh > h) {
             dh = h;
             dw = (int) ((long) h * macW / macH);
+        }
+        // Within 3% of the space's shape (rounding of the Mac's screen size): fill it, no thin bars.
+        if (w - dw <= w * 3 / 100 && h - dh <= h * 3 / 100) {
+            dw = w;
+            dh = h;
         }
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) display.getLayoutParams();
         int gravity = fittedAboveIme > 0 || keyBar != null && keyBar.getVisibility() == View.VISIBLE ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.CENTER;

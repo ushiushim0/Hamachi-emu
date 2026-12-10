@@ -157,26 +157,30 @@ final class Machines {
             // Widths a multiple of 64 pixels: a GPU whose linear images align their rows to 64 texels
             // (Turnip) then draws the Mac's screens in place, not through a copy each use.
             int w = (winW * 2 / 3) & ~63;
-            int h = (winH * 2 / 3) & ~7;
             // Ensure macOS UI remains usable on narrow/cover/split windows (min side >= 640 px when possible).
-            int minSide = Math.min(w, h);
-            if (minSide > 0 && minSide < 640) {
-                float scale = Math.min(1.0f, 640f / minSide);
-                w = Math.round(w * scale) & ~63;
-                h = Math.round(h * scale) & ~7;
-            }
+            int minSide = Math.min(w, heightFor(w, winW, winH));
+            if (minSide > 0 && minSide < 640) w = Math.round(w * (640f / minSide)) & ~63;
             w = Math.max(320, Math.min(4096, w));
-            h = Math.max(240, Math.min(4096, h));
+            int h = Math.max(240, Math.min(4096, heightFor(w, winW, winH)));
             return new int[] {w, h, 0, 0};
         }
         // SCREEN_SHARP (HiDPI)
         int w = Math.max(640, Math.min(4096, winW & ~63));
-        int h = Math.max(480, Math.min(4096, winH & ~7));
+        int h = Math.max(480, Math.min(4096, heightFor(w, winW, winH)));
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         float xdpi = dm.xdpi > 50 ? dm.xdpi : dm.densityDpi;
         float ydpi = dm.ydpi > 50 ? dm.ydpi : dm.densityDpi;
         float dpi = (xdpi + ydpi) / 2f;
         return new int[] {w, h, Math.max(50, Math.round(w / dpi * 25.4f)), Math.max(50, Math.round(h / dpi * 25.4f))};
+    }
+
+    /**
+     * The height (a multiple of 8) that keeps the window's shape at width {@code w}: the width is
+     * rounded to 64 pixels, and rounding the height on its own changed the shape enough to leave
+     * black bars beside the display.
+     */
+    static int heightFor(int w, int winW, int winH) {
+        return Math.max(8, Math.round(w * (float) winH / Math.max(1, winW) / 8f) * 8);
     }
 
     static int[] screenSize(Context c, int screen, boolean adaptive) {
