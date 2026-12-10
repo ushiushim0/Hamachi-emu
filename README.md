@@ -55,6 +55,8 @@ The in-app installer lists every Apple silicon `VirtualMac2,1` restore image pub
 - **Post-setup slowdown:** The first several minutes after completing macOS setup are noticeably slow.
 - **Apple Account:** Signing in to an Apple Account fails.
 - **Single VM:** Only one Mac can run at a time.
+- **Heat:** Phones slow down sharply when hot. Under this load, charging (above all fast charging) can cap the CPU to a fraction of its speed.
+- **Memory:** Give macOS 26 or later at least 4 GB where your phone allows it; with 3 GB it compresses and swaps heavily after login.
 
 ## Building
 
@@ -110,3 +112,38 @@ Hamachi builds on the work of several open-source projects (see [THIRD_PARTY_NOT
 2. Hamachi を開き、**新しい Mac** をタップします。
 3. macOS のバージョン、名前、メモリ容量（端末の RAM に応じて色分け表示されます）、ディスク容量を選んで作成します。
 4. インストールには約 1 時間かかります。完了までアプリを開いたままにし、端末を充電しておいてください。
+
+### 既知の制限
+
+- **初回の遅さ:** 初めて開くもの（はじめて起動するアプリや、まだ開いたことのない Web ページなど）は、Mac のコードを初回に変換するため読み込みが遅くなります。
+- **セットアップ直後の遅さ:** macOS のセットアップ完了後、しばらくの間（数分以上）は動作が重くなります。
+- **Apple アカウント:** Apple アカウントへのサインインはできません。
+- **同時に 1 台:** 同時に起動できる Mac は 1 台だけです。
+- **発熱:** 端末が熱くなると大きく遅くなります。負荷が高い状態での充電（特に急速充電）中は、CPU の速度が大きく制限されることがあります。
+- **メモリ:** macOS 26 以降には、端末が許す範囲で 4 GB 以上を割り当ててください。3 GB ではログイン後にメモリの圧縮とスワップが多発します。
+
+### ビルド
+
+Windows の PowerShell と Git Bash で、Gradle なしでビルドします。手順は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください。エンジンは [Henge の `hamachi` ブランチ](https://github.com/ushiushim0/Henge/tree/hamachi)、GPU は [metal2vulkan の `hamachi` ブランチ](https://github.com/ushiushim0/metal2vulkan/tree/hamachi) を使います。どちらにも Hamachi が加えた変更が入っています。
+
+### ライセンス
+
+Hamachi のライセンスは **GNU General Public License v3.0 以降**（`GPL-3.0-or-later`）です。全文は [LICENSE](LICENSE)、同梱しているサードパーティ部品のライセンスと表示は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
+
+### 免責事項
+
+- 本プロジェクトは **Apple Inc. とは無関係** であり、Apple による承認・後援を受けたものではありません。
+- macOS とブート ROM は Apple Inc. が権利を持つソフトウェアです。本プロジェクトはこれらを **配布していません**。アプリが Apple から利用者の端末へ直接ダウンロードします。
+- Apple の macOS ソフトウェア使用許諾契約では、macOS の仮想化は Apple ブランドのハードウェア上でのみ認められています。使用許諾契約の遵守は利用者自身の責任です。
+- 本プロジェクトは、無関係の VPN 製品である **LogMeIn Hamachi とは関係ありません**。
+
+### クレジット
+
+Hamachi は次のオープンソースプロジェクトの成果をもとにしています（詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+
+- [Henge](https://github.com/Leviidev/Henge) — ARM64 macOS の仮想化・エミュレーションエンジンと復元処理の統合（Hamachi の変更: [ushiushim0/Henge `hamachi`](https://github.com/ushiushim0/Henge/tree/hamachi)）
+- [metal2vulkan](https://github.com/steelbrain/metal2vulkan) — Metal から Vulkan へのシェーダーとコマンドの変換（Hamachi の変更: [ushiushim0/metal2vulkan `hamachi`](https://github.com/ushiushim0/metal2vulkan/tree/hamachi)）
+- `idevicerestore`、`libimobiledevice`、`libplist`、`libirecovery`、`usbmuxd`、`libzip`、`mbedtls` — macOS の復元処理
+- [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) — ユーザーモードのネットワーク
+- [LZFSE](https://github.com/lzfse/lzfse) — 圧縮ライブラリ
+- [libadrenotools](https://github.com/bylaws/libadrenotools)（`linkernsbypass`、Billy Laws 氏）— カスタム Adreno/Turnip Vulkan ドライバの読み込み
