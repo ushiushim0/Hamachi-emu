@@ -127,11 +127,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // comes and goes was slow); the key bar and the corner buttons ride above the keyboard. The
         // menu's "Fit screen" puts the display above the keyboard when wanted.
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        // The keyboard's insets reach the views only when the window does not fit itself to them (with
+        // it fitting, adjustNothing ate them, and nothing above moved).
+        getWindow().setDecorFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int ime = insets.isVisible(WindowInsets.Type.ime()) ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
             if (ime != imeBottom) {
                 imeBottom = ime;
                 for (View f : floating) f.setTranslationY(-ime);
+                root.post(this::panAboveKeyboard);
             }
             return insets;
         });
@@ -223,6 +227,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return p;
     }
 
+    /**
+     * With the soft keyboard open, the display slides up (it keeps its size: resizing is slow) as far
+     * as it takes for the Mac's pointer, where the text being typed usually is, and a little below it
+     * to show above the keyboard and the key bar; with the keyboard closed, back down.
+     */
+    private void panAboveKeyboard() {
+        float shift = 0;
+        if (imeBottom > 0 && display.getHeight() > 0) {
+            int visible = root.getHeight() - imeBottom - (keyBar.getVisibility() == View.VISIBLE ? keyBar.getHeight() : 0);
+            float pointer = display.getTop() + (float) display.pointerMacY * display.getHeight() / Math.max(1, display.macH);
+            float want = pointer + Ui.dp(this, 96) - visible;
+            float most = display.getBottom() - visible;
+            shift = Math.max(0, Math.min(want, most));
+        }
+        display.animate().translationY(-shift).setDuration(180).start();
+    }
+
     /** The display in the Mac's screen's shape, as large as it fits above the key bar. */
     private void fit(int w, int h) {
         h -= fittedAboveIme;
@@ -255,6 +276,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void fitScreen() {
         fittedAboveIme = imeBottom;
         root.requestLayout();
+        root.post(this::panAboveKeyboard); /* fitted above it: no need to slide */
         if (mac != null && mac.adaptiveDisplay && mac.screen != Machines.SCREEN_WIDE && Native.running()) {
             int w = root.getWidth(), h = root.getHeight() - fittedAboveIme
                 - (keyBar.getVisibility() == View.VISIBLE ? keyBar.getHeight() : 0);
@@ -532,6 +554,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 } else {
                     Keys.chord(code);
                 }
+            }
+            String knob = in.getStringExtra("knob"); // "HV_NAME=value": an engine knob changed while running (test builds; flushes the JIT)
+            if (knob != null && knob.indexOf('=') > 0) {
+                try {
+                    int r = Native.knob(knob.substring(0, knob.indexOf('=')), Integer.parseInt(knob.substring(knob.indexOf('=') + 1).trim()));
+                    android.util.Log.i("Hamachi", "knob " + knob + (r != 0 ? " set" : " unknown"));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            if (in.hasExtra("px")) display.pointerAt(in.getIntExtra("px", 0), in.getIntExtra("py", 0)); // test builds
+            if (in.hasExtra("ime")) { // show or hide the soft keyboard, as its button does (test builds)
+                if (in.getBooleanExtra("ime", true) != display.keyboardShown()) display.toggleKeyboard();
             }
             String text = in.getStringExtra("text"); // typed as the on-screen keyboard types (test builds)
             if (text != null) for (int i = 0; i < text.length(); i++) Keys.type(text.charAt(i));

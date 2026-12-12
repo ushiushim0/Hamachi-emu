@@ -106,7 +106,7 @@ final class MacView extends SurfaceView {
         int ix = (int) mx, iy = (int) my;
         residueX = mx - ix;
         residueY = my - iy;
-        if (ix != 0 || iy != 0) Native.pointerBy(ix, iy);
+        if (ix != 0 || iy != 0) pointerBy(ix, iy);
     }
 
     @Override
@@ -131,9 +131,9 @@ final class MacView extends SurfaceView {
                 if (direct) {
                     // A second tap close to the first: the same point, so macOS sees a double click.
                     if (now - lastTapAt < DOUBLE_TAP_MS && Math.hypot(startX - lastTapX, startY - lastTapY) < dp(24)) {
-                        Native.pointerTo(lastTapMacX, lastTapMacY);
+                        pointerTo(lastTapMacX, lastTapMacY);
                     } else {
-                        Native.pointerTo(macX(startX), macY(startY));
+                        pointerTo(macX(startX), macY(startY));
                     }
                 }
                 postDelayed(longPress, LONG_PRESS_MS);
@@ -150,7 +150,7 @@ final class MacView extends SurfaceView {
                     Keys.mouseButton(0, false);
                     dragging = false;
                 }
-                if (direct) Native.pointerTo(macX(lastX), macY(lastY)); // scroll what is under the fingers
+                if (direct) pointerTo(macX(lastX), macY(lastY)); // scroll what is under the fingers
                 break;
             case MotionEvent.ACTION_MOVE: {
                 float x = n > 1 ? average(e, true, -1) : e.getX(), y = n > 1 ? average(e, false, -1) : e.getY();
@@ -166,7 +166,7 @@ final class MacView extends SurfaceView {
                             dragging = true;
                             Keys.mouseButton(0, true);
                         }
-                        if (dragging) Native.pointerTo(macX(x), macY(y));
+                        if (dragging) pointerTo(macX(x), macY(y));
                     } else if (now - downAt < SETTLE_MS && !dragging) {
                         heldX += dx;
                         heldY += dy;
@@ -202,7 +202,7 @@ final class MacView extends SurfaceView {
                 if (!direct && maxFingers == 1 && (heldX != 0 || heldY != 0) && moved) movePointer(heldX, heldY, now - lastAt);
                 long held = now - downAt;
                 if (dragging) {
-                    if (direct) Native.pointerTo(macX(e.getX()), macY(e.getY()));
+                    if (direct) pointerTo(macX(e.getX()), macY(e.getY()));
                     Keys.mouseButton(0, false);
                 } else if (!moved && !longPressed && held < TAP_MS && e.getActionMasked() == MotionEvent.ACTION_UP) {
                     if (maxFingers == 1) {
@@ -281,7 +281,7 @@ final class MacView extends SurfaceView {
         int ix = (int) mx, iy = (int) my;
         mouseResidueX = mx - ix;
         mouseResidueY = my - iy;
-        if (ix != 0 || iy != 0) Native.pointerBy(ix, iy);
+        if (ix != 0 || iy != 0) pointerBy(ix, iy);
         mouseButtons(e.getButtonState());
         return true;
     }
@@ -304,6 +304,25 @@ final class MacView extends SurfaceView {
         if (dy != 0 || dx != 0) Keys.wheel(dy, dx);
         wheelY -= dy;
         wheelX -= dx;
+    }
+
+    /** Where the Mac's pointer is, as far as moves from here tell (Mac pixels): what the soft keyboard must not cover. */
+    int pointerMacX = 960, pointerMacY = 540;
+
+    void pointerAt(int x, int y) {
+        pointerTo(Math.max(0, Math.min(macW - 1, x)), Math.max(0, Math.min(macH - 1, y)));
+    }
+
+    private void pointerTo(int x, int y) {
+        pointerMacX = x;
+        pointerMacY = y;
+        Native.pointerTo(x, y);
+    }
+
+    private void pointerBy(int dx, int dy) {
+        pointerMacX = Math.max(0, Math.min(macW - 1, pointerMacX + dx));
+        pointerMacY = Math.max(0, Math.min(macH - 1, pointerMacY + dy));
+        Native.pointerBy(dx, dy);
     }
 
     // ---- The soft keyboard ----

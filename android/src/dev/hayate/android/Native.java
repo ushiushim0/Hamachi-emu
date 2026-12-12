@@ -18,6 +18,9 @@ final class Native {
     /** Engine settings, "NAME=value;NAME=value", before {@link #start}. */
     static native void setEnv(String words);
 
+    /** Sets an engine knob (HV_SWITCH_FLUSH...) while the Mac runs: 1 if the name is known. Test builds only use it. */
+    static native int knob(String name, int value);
+
     static native void setSurface(Object surface);
 
     /** Dynamically resizes the guest display at runtime and notifies macOS. */
