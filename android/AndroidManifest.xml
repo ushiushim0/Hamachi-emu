@@ -10,15 +10,24 @@
     <!-- A running Mac's process stays in the foreground (MacService), not cached and killed first. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
+        android:allowBackup="false"
         android:debuggable="true"
         android:extractNativeLibs="true"
         android:hasCode="true"
         android:largeHeap="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:memtagMode="off"
+        android:theme="@style/Theme.Hamachi">
+        <!-- Logs handed to the app the user shares them with (LogShare): not exported, read-only, per-share grants. -->
+        <provider
+            android:name=".LogProvider"
+            android:authorities="dev.hayate.android.logs"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <!-- The home screen: the Macs and their settings. -->
         <activity
             android:name=".HomeActivity"
@@ -59,7 +68,7 @@
             android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+            android:theme="@style/Theme.Hamachi.Fullscreen">
             <!-- Debugging: keys by their evdev codes (extras "code", "down", "keys"), from adb. -->
             <intent-filter>
                 <action android:name="dev.hayate.android.KEY" />

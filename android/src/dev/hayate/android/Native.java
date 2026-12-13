@@ -44,6 +44,15 @@ final class Native {
     /** Wheel steps: up and right positive. */
     static native void wheel(int vertical, int horizontal);
 
+    /**
+     * Multi-touch digitizer frame (USB HID Usage Page 0x0D / Usage 0x04 Touch Screen, up to 10 contacts).
+     * {@code xs}/{@code ys} are 0..32767 across the display; {@code states} bit 0 = tip, bit 1 = in range, bit 2 = confidence.
+     */
+    static native void touchFrame(int[] ids, int[] xs, int[] ys, int[] states, int count);
+
+    /** Forwards Android ComponentCallbacks2 memory trim level to the guest virtio-balloon controller. */
+    static native void trimMemory(int level);
+
     /** The Mac's power button, pressed briefly: macOS asks whether to shut down, restart or sleep. */
     static native void powerButton();
 
@@ -54,6 +63,12 @@ final class Native {
 
     /** Frames shown so far. */
     static native long frames();
+
+    /** GPU-composited frames shown by pvg so far. */
+    static native long gpuFrames();
+
+    /** Early boot framebuffer (converted BGRA -> RGBA8 into a direct buffer) before the GPU starts. */
+    static native boolean bootFrame(int[] wh, java.nio.ByteBuffer rgba);
 
     /** The serial console's last lines. */
     static native String console(int lines);

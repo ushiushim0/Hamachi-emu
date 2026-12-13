@@ -4,17 +4,19 @@ import android.app.Activity;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * The running Mac's menu: a panel over the display with the Mac's name and how it runs (time, frames
- * per second), the keyboard, the special keys, the touch mode, its settings, home, and shutting it
- * down. Tapping outside closes it.
+ * The running Mac's session panel: flat sharp charcoal surface with borderless monochrome tiles
+ * and hairline-separated power controls.
  */
 final class SessionMenu {
     interface Actions {
@@ -56,88 +58,96 @@ final class SessionMenu {
         root.removeView(shade);
         shade = null;
         main.removeCallbacksAndMessages(null);
+        lastFrames = -1;
     }
 
-    void show(String name, long startedAt, boolean running, String touchLabel, Actions act) {
+    void show(String name, long startedAt, boolean running, int touchMode, Actions act) {
         hide();
         shade = new FrameLayout(a);
-        shade.setBackgroundColor(0x66000000);
+        shade.setBackgroundColor(0x70000000);
         shade.setOnClickListener(v -> hide());
 
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.round(0xf21b1c20, 22, a));
-        panel.setPadding(Ui.dp(a, 18), Ui.dp(a, 16), Ui.dp(a, 18), Ui.dp(a, 14));
-        panel.setClickable(true); // taps inside do not close it
+        panel.setBackgroundColor(0xf6141418);
+        panel.setPadding(Ui.dp(a, 16), Ui.dp(a, 14), Ui.dp(a, 16), Ui.dp(a, 12));
+        panel.setClickable(true);
         panel.setElevation(Ui.dp(a, 12));
 
-        TextView title = Ui.text(a, name, 18, Ui.TEXT);
+        TextView title = Ui.text(a, name, 17, Ui.TEXT);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setLetterSpacing(-0.01f);
         panel.addView(title);
-        status = Ui.text(a, a.getString(running ? R.string.menu_running : R.string.menu_stopped), 13, running ? Ui.GOOD : Ui.DIM);
+
+        status = Ui.tnum(Ui.text(a, a.getString(running ? R.string.menu_running : R.string.menu_stopped), 12.5f, running ? Ui.GOOD : Ui.DIM));
+        status.setTypeface(Ui.medium());
+        status.setPadding(0, Ui.dp(a, 2), 0, 0);
         panel.addView(status);
 
+        int touchIcon = touchMode == Machines.TOUCH_TRACKPAD ? R.drawable.ic_trackpad
+            : touchMode == Machines.TOUCH_NATIVE ? R.drawable.ic_touch : R.drawable.ic_pointer;
+        String touchLabel = a.getString(Machines.touchLabelRes(touchMode));
+
         LinearLayout tiles = new LinearLayout(a);
-        tiles.setPadding(0, Ui.dp(a, 14), 0, 0);
-        tiles.addView(tile("⌨", a.getString(R.string.menu_keyboard), v -> {
+        tiles.setPadding(0, Ui.dp(a, 12), 0, 0);
+        tiles.addView(tile(R.drawable.ic_keyboard, a.getString(R.string.menu_keyboard), Ui.TEXT, v -> {
             hide();
             act.keyboard();
         }), tileParams(false));
-        tiles.addView(tile("⌘", a.getString(R.string.menu_special_keys), v -> {
+        tiles.addView(tile(R.drawable.ic_command, a.getString(R.string.menu_special_keys), Ui.TEXT, v -> {
             hide();
             act.keyBar();
         }), tileParams(true));
-        tiles.addView(tile("☝", touchLabel, v -> {
+        tiles.addView(tile(touchIcon, touchLabel, touchMode == Machines.TOUCH_NATIVE ? Ui.ACCENT : Ui.TEXT, v -> {
             hide();
             act.touchMode();
         }), tileParams(true));
         panel.addView(tiles);
+
         LinearLayout tiles2 = new LinearLayout(a);
-        tiles2.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
-        tiles2.addView(tile("⤢", a.getString(R.string.menu_fit_screen), v -> {
+        tiles2.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 12));
+        tiles2.addView(tile(R.drawable.ic_fit_screen, a.getString(R.string.menu_fit_screen), Ui.TEXT, v -> {
             hide();
             act.fitScreen();
         }), tileParams(false));
-        tiles2.addView(tile("⚙", a.getString(R.string.menu_settings), v -> {
+        tiles2.addView(tile(R.drawable.ic_settings, a.getString(R.string.menu_settings), Ui.TEXT, v -> {
             hide();
             act.settings();
         }), tileParams(true));
-        tiles2.addView(tile("⌂", a.getString(R.string.menu_home), v -> {
+        tiles2.addView(tile(R.drawable.ic_home, a.getString(R.string.menu_home), Ui.TEXT, v -> {
             hide();
             act.home();
         }), tileParams(true));
         panel.addView(tiles2);
 
         if (running) {
+            panel.addView(Ui.divider(a));
             LinearLayout rows = Ui.card(a);
-            rows.setBackground(Ui.round(0xff25272c, 14, a));
-            Ui.addRow(rows, Ui.row(a, a.getString(R.string.menu_shutdown), null, Ui.TEXT, v -> {
+            Ui.addRow(rows, Ui.iconRow(a, R.drawable.ic_power, a.getString(R.string.menu_shutdown), null, Ui.TEXT, false, v -> {
                 hide();
                 act.shutDown();
             }));
-            Ui.addRow(rows, Ui.row(a, a.getString(R.string.menu_force_stop), null, Ui.BAD, v -> {
+            Ui.addRow(rows, Ui.iconRow(a, R.drawable.ic_warning, a.getString(R.string.menu_force_stop), null, Ui.BAD, false, v -> {
                 hide();
                 act.forceStop();
             }));
             panel.addView(rows);
-            TextView hint = Ui.text(a, a.getString(R.string.menu_shutdown_hint), 12, Ui.FAINT);
-            hint.setPadding(Ui.dp(a, 4), Ui.dp(a, 8), Ui.dp(a, 4), 0);
-            panel.addView(hint);
         }
 
-        int w = Math.min(Ui.dp(a, 360), root.getWidth() - Ui.dp(a, 24));
+        int w = Math.min(Ui.dp(a, 356), root.getWidth() - Ui.dp(a, 24));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-        lp.setMargins(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 70));
+        lp.setMargins(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 62));
         shade.addView(panel, lp);
+        shade.setAlpha(0f);
         root.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        shade.animate().alpha(1f).setDuration(100).start();
         if (running) tick(startedAt);
     }
 
-    /** Status once a second: how long it has run, and the frames shown in the last second. */
     private void tick(long startedAt) {
         if (shade == null) return;
         long now = System.currentTimeMillis(), frames = Native.frames();
-        long secs = (now - startedAt) / 1000;
+        long secs = Math.max(0, (now - startedAt) / 1000);
         String time = secs >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", secs / 3600, secs / 60 % 60, secs % 60)
             : String.format(java.util.Locale.US, "%d:%02d", secs / 60, secs % 60);
         String fps = "";
@@ -148,28 +158,29 @@ final class SessionMenu {
         main.postDelayed(() -> tick(startedAt), 1000);
     }
 
-    private View tile(String glyph, String label, View.OnClickListener click) {
+    private View tile(int iconRes, String label, int iconTint, View.OnClickListener click) {
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 10));
-        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
-        bg.addState(new int[] {android.R.attr.state_pressed}, Ui.round(0xff3a3d44, 14, a));
-        bg.addState(new int[] {}, Ui.round(0xff25272c, 14, a));
-        t.setBackground(bg);
-        TextView g = Ui.text(a, glyph, 22, Ui.TEXT);
-        g.setGravity(Gravity.CENTER);
-        t.addView(g);
-        TextView l = Ui.text(a, label, 12, Ui.DIM);
+        t.setPadding(Ui.dp(a, 6), Ui.dp(a, 13), Ui.dp(a, 6), Ui.dp(a, 11));
+        t.setBackground(Ui.rippleFlat(Ui.SURFACE, Ui.RIPPLE_LIGHT));
+        ImageView iv = Ui.icon(a, iconRes, 21, iconTint);
+        t.addView(iv);
+        TextView l = Ui.text(a, label, 11.5f, Ui.DIM);
+        l.setTypeface(Ui.medium());
         l.setGravity(Gravity.CENTER);
-        t.addView(l);
+        l.setSingleLine(true);
+        l.setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP);
+        l.setEllipsize(TextUtils.TruncateAt.END);
+        l.setPadding(0, Ui.dp(a, 7), 0, 0);
+        t.addView(l, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         t.setOnClickListener(click);
         return t;
     }
 
     private LinearLayout.LayoutParams tileParams(boolean gap) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        if (gap) p.leftMargin = Ui.dp(a, 10);
+        if (gap) p.leftMargin = Ui.dp(a, 4);
         return p;
     }
 }

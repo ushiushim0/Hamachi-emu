@@ -6,10 +6,10 @@
     <string name="home_subtitle">この %1$s で動く仮想 Mac</string>
     <string name="home_section_macs">Mac</string>
     <string name="home_section_controls">操作</string>
-    <string name="home_empty">Mac がまだありません。「新しい Mac」から、Apple の macOS を新しい仮想 Mac にインストールできます。</string>
-    <string name="home_controls_help">直接タッチ: タップでクリック、そのままドラッグ、長押しで右クリック、2本指で上下左右にスクロール、2本指タップで右クリック、3本指タップでキーボード。\nトラックパッド: 1本指でポインタを動かし、タップでクリック、長押ししてからドラッグ。\n右下の ⋯ からキーボード、特殊キー (⌘ ⌥ ⌃ Esc など)、入力方式の切り替え、終了ができます。ハードウェアのキーボードとマウスもそのまま使えます。</string>
-    <string name="home_running_badge">● 実行中</string>
-    <string name="home_disk_usage">ディスク %1$s 使用 / %2$s</string>
+    <string name="home_empty">Mac がありません。</string>
+    <string name="home_controls_help">直接ポインタ: 触れた場所をクリック、そのままドラッグ、長押しで右クリック、2本指スクロール、2本指タップで右クリック、3本指タップでキーボード。\nネイティブタッチ: USB HID マルチタッチ画面として直接送信（実験的：標準状態の macOS 27 では外部タッチ入力にゲスト側の有効化が必要）。\nトラックパッド: 1本指でポインタ移動、タップでクリック、長押ししてドラッグ。\n右下のドックからキーボード、特殊キー、入力方式、設定、電源操作を行えます。外付けキーボード・マウス・スタイラスにも対応しています。</string>
+    <string name="home_running_badge">実行中</string>
+    <string name="home_disk_usage">%1$s / %2$s</string>
     <string name="home_cannot_start">起動できません: %1$s</string>
     <string name="home_another_running">別の Mac が実行中です。終了してから起動してください。</string>
     <string name="home_open">開く</string>
@@ -18,12 +18,13 @@
 
     <!-- Machines / summaries -->
     <string name="missing_file">%1$s がありません</string>
-    <string name="summary_format">メモリ %1$s · 画面 %2$d×%3$d%4$s · %5$s</string>
-    <string name="touch_direct">直接タッチ</string>
+    <string name="summary_format">%1$s · %2$d×%3$d%4$s · %5$s</string>
+    <string name="touch_direct">直接ポインタ</string>
+    <string name="touch_native">ネイティブタッチ</string>
     <string name="touch_trackpad">トラックパッド</string>
 
     <!-- Settings screen -->
-    <string name="settings_running_note">この Mac は実行中です。メモリ、起動、GPU ドライバの設定は次に起動したときに反映されます。アダプティブ画面サイズと入力設定はすぐ反映されます。</string>
+    <string name="settings_running_note">実行中 — メモリ・CPU・GPU は次回起動時に反映</string>
     <string name="settings_section_name">名前</string>
     <string name="settings_name_hint">名前</string>
     <string name="settings_section_memory">メモリと CPU</string>
@@ -75,7 +76,7 @@
     <string name="gpu_loading">GitHub からドライバ一覧を取得中…</string>
     <string name="gpu_fetch_error">一覧の取得に失敗しました: %1$s</string>
     <string name="gpu_no_online">対応するパッケージが見つかりませんでした。</string>
-    <string name="gpu_recommended_badge">★ 推奨</string>
+    <string name="gpu_recommended_badge">推奨</string>
     <string name="gpu_download">ダウンロード</string>
     <string name="gpu_downloading">ダウンロード中… %1$d%%</string>
     <string name="gpu_installed_badge">導入済</string>
@@ -89,12 +90,16 @@
     <string name="settings_trackpad_speed">トラックパッドの速さ</string>
     <string name="settings_reverse_scroll">スクロール方向を逆にする</string>
     <string name="settings_reverse_scroll_note">2本指のスクロールで内容が指と逆に動きます。</string>
-    <string name="settings_input_note">直接タッチ: 触れた場所をクリック、ドラッグ、長押しで右クリック、2本指でスクロール。トラックパッド: 画面全体を MacBook のトラックパッドのように使います。実行中も ⋯ メニューで切り替えられます。</string>
+    <string name="settings_pointer_size">ポインタの大きさ</string>
+    <string name="settings_pointer_value">%d 倍</string>
+    <string name="settings_pointer_value_native">%d 倍（macOS 本来の大きさ）</string>
+    <string name="settings_pointer_note">次の起動から反映されます。1 倍にしたうえで、macOS の「システム設定」→「アクセシビリティ」→「ディスプレイ」→「ポインタのサイズ」で大きくすることもできます。</string>
+    <string name="settings_input_note">直接ポインタ: 触れた場所をクリック・ドラッグ・長押し右クリック・2本指スクロール（全環境対応）。ネイティブタッチ: カーソル座標を動かさず USB HID マルチタッチを直接送信（実験的：標準の macOS 27 では外部タッチ画面が制限されています）。トラックパッド: 画面全体をトラックパッドとして操作。実行中もメニューから切り替えられます。</string>
     <string name="settings_section_startup">起動</string>
     <string name="settings_verbose_boot">詳細な起動表示</string>
     <string name="settings_verbose_boot_note">macOS の起動中、Apple ロゴの代わりにログを表示します。</string>
     <string name="settings_section_storage">ストレージ</string>
-    <string name="settings_storage_usage">%1$s 使用 / %2$s</string>
+    <string name="settings_storage_usage">%1$s / %2$s</string>
 
     <!-- Running session (MainActivity & SessionMenu) -->
     <string name="boot_show_log">ログを表示</string>
@@ -119,7 +124,7 @@
     <string name="menu_force_stop">強制終了</string>
     <string name="menu_shutdown_hint">システム終了は Mac の電源ボタンと同じく、macOS に「システム終了・再起動・スリープ」を尋ねさせます。</string>
     <string name="dialog_force_stop_title">%1$s を強制終了しますか？</string>
-    <string name="dialog_force_stop_message">電源を抜くのと同じです。macOS で保存していない内容は失われ、次の起動でディスクの修復が必要になることがあります。</string>
+    <string name="dialog_force_stop_message">macOS の未保存データは失われます。</string>
     <string name="dialog_cancel">キャンセル</string>
     <string name="dialog_ok">OK</string>
 
@@ -143,8 +148,8 @@
     <string name="new_section_mac">この Mac</string>
     <string name="new_on_phone">この端末にあります · %1$s</string>
     <string name="new_download">ダウンロード %1$s · %2$s</string>
-    <string name="new_note_recommended">Hamachi で動作確認済み：おすすめです。</string>
-    <string name="new_note_untested">Hamachi ではまだ動作確認していません。</string>
+    <string name="new_note_recommended">動作確認済</string>
+    <string name="new_note_untested">未確認</string>
     <string name="new_disk">ディスク</string>
     <string name="new_keep_image">復元イメージを残す</string>
     <string name="new_keep_image_note">ダウンロードしたイメージ（約 20 GB）を、再インストール用に残します。</string>
@@ -193,8 +198,8 @@
     <string name="mem_safe">安全：Android と GPU に十分なメモリが残ります。</string>
     <string name="mem_caution">注意：動きますが、Android がほかのアプリを閉じることがあります。</string>
     <string name="mem_risky">おすすめしません：メモリが足りなくなると Android が Mac を止めることがあります。</string>
-    <string name="new_note_supported">対応（グラフィックスは macOS 26 以降向け）。このバージョンはまだ動作確認していません。</string>
-    <string name="new_note_untested_old">未確認：グラフィックスは macOS 26 以降向けのため、画面が出ない可能性があります。</string>
+    <string name="new_note_supported">対応</string>
+    <string name="new_note_untested_old">未確認</string>
     <string name="new_versions_count">%1$d 個のバージョン</string>
     <string name="new_version">バージョン</string>
     <string name="new_on_phone_short">この端末にあります</string>
@@ -213,4 +218,18 @@
     <string name="menu_fit_screen">画面を合わせる</string>
     <string name="fit_above_keyboard">画面をキーボードの上に合わせました</string>
     <string name="fit_whole_window">画面をウィンドウ全体に合わせました</string>
+    <string name="nav_back">戻る</string>
+    <string name="settings_section_danger">管理</string>
+    <string name="settings_delete_mac">この Mac を削除</string>
+    <string name="settings_delete_running_note">削除する前にこの Mac をシステム終了してください。</string>
+    <string name="dialog_delete_mac_title">%1$s を削除しますか？</string>
+    <string name="dialog_delete_mac_message">この仮想 Mac とディスク（%1$s）を完全に削除します。元に戻せません。</string>
+    <string name="dialog_delete">削除</string>
+    <string name="new_cancel_install">インストールを中止</string>
+    <string name="gpu_online_non_adreno">Adreno GPU 専用です。システム標準を使用してください。</string>
+    <string name="mem_fixed_note">この %2$d GB 端末では Android と GPU のメモリを確保するため %1$s に固定されます。</string>
+    <string name="logs_share">ログを共有</string>
+    <string name="logs_share_install">インストールのログを共有</string>
+    <string name="logs_subject">Hamachi のログ</string>
+    <string name="logs_none">共有できるログはまだありません。</string>
 </resources>

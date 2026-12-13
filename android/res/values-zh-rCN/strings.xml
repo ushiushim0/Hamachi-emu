@@ -6,10 +6,10 @@
     <string name="home_subtitle">在 %1$s 上运行的虚拟 Mac</string>
     <string name="home_section_macs">Mac</string>
     <string name="home_section_controls">操作说明</string>
-    <string name="home_empty">尚无 Mac。轻点“新建 Mac”，即可将 Apple 的 macOS 安装到新的虚拟 Mac 上。</string>
-    <string name="home_controls_help">直接触控：点按即单击，直接拖动，长按右键，双指滚动，双指点按右键，三指点按呼出键盘。\n触控板：单指移动指针，点按单击，长按后拖动。\n点击右下角 ⋯ 可打开键盘、特殊键 (⌘ ⌥ ⌃ Esc 等)、切换输入模式、设置与关机。也可直接使用实体键盘和鼠标。</string>
-    <string name="home_running_badge">● 运行中</string>
-    <string name="home_disk_usage">磁盘已用 %1$s / %2$s</string>
+    <string name="home_empty">暂无 Mac。</string>
+    <string name="home_controls_help">直接指针：点按即单击，直接拖动，长按右键，双指滚动，双指点按右键，三指点按呼出键盘。\n原生触控：以 USB HID 多点触控屏直接转发输入（实验性：原版 macOS 27 默认限制外接触控屏）。\n触控板：单指移动指针，点按单击，长按后拖动。\n通过右下角悬浮栏可打开键盘、特殊键、切换输入模式、设置与关机。同时直接支持外接键盘、鼠标和手写笔。</string>
+    <string name="home_running_badge">运行中</string>
+    <string name="home_disk_usage">%1$s / %2$s</string>
     <string name="home_cannot_start">无法启动：%1$s</string>
     <string name="home_another_running">另一台 Mac 正在运行，请先将其关闭。</string>
     <string name="home_open">打开</string>
@@ -18,12 +18,13 @@
 
     <!-- Machines / summaries -->
     <string name="missing_file">缺少 %1$s</string>
-    <string name="summary_format">内存 %1$s · 屏幕 %2$d×%3$d%4$s · %5$s</string>
-    <string name="touch_direct">直接触控</string>
+    <string name="summary_format">%1$s · %2$d×%3$d%4$s · %5$s</string>
+    <string name="touch_direct">直接指针</string>
+    <string name="touch_native">原生触控</string>
     <string name="touch_trackpad">触控板</string>
 
     <!-- Settings screen -->
-    <string name="settings_running_note">此 Mac 正在运行。内存、启动和 GPU 驱动设置将在下次启动时生效；自适应屏幕尺寸和输入设置会立即生效。</string>
+    <string name="settings_running_note">运行中 — 内存、CPU 与 GPU 将在下次启动时生效</string>
     <string name="settings_section_name">名称</string>
     <string name="settings_name_hint">名称</string>
     <string name="settings_section_memory">内存和 CPU</string>
@@ -75,7 +76,7 @@
     <string name="gpu_loading">正在从 GitHub 获取驱动列表…</string>
     <string name="gpu_fetch_error">无法获取在线列表：%1$s</string>
     <string name="gpu_no_online">未找到兼容的驱动包。</string>
-    <string name="gpu_recommended_badge">★ 推荐</string>
+    <string name="gpu_recommended_badge">推荐</string>
     <string name="gpu_download">下载</string>
     <string name="gpu_downloading">下载中… %1$d%%</string>
     <string name="gpu_installed_badge">已安装</string>
@@ -89,12 +90,16 @@
     <string name="settings_trackpad_speed">触控板速度</string>
     <string name="settings_reverse_scroll">反转滚动方向</string>
     <string name="settings_reverse_scroll_note">双指滚动时页面移动方向与手指相反。</string>
-    <string name="settings_input_note">直接触控：点按即单击、拖动、长按右键、双指滚动。触控板：像 MacBook 触控板一样使用整个屏幕。运行中也可通过 ⋯ 菜单随时切换。</string>
+    <string name="settings_pointer_size">指针大小</string>
+    <string name="settings_pointer_value">%d 倍</string>
+    <string name="settings_pointer_value_native">%d 倍（macOS 原始大小）</string>
+    <string name="settings_pointer_note">下次启动时生效。设为 1 倍后，也可以在 macOS 的“系统设置”→“辅助功能”→“显示”→“指针大小”中调大。</string>
+    <string name="settings_input_note">直接指针：点按即单击、拖动、长按右键、双指滚动（通用）。原生触控：不跳转指针直接发送 USB HID 多点触控（实验性：原版 macOS 27 默认限制外接触控屏）。触控板：像 MacBook 触控板一样使用整个屏幕。运行中也可随时通过菜单切换。</string>
     <string name="settings_section_startup">启动</string>
     <string name="settings_verbose_boot">详细启动日志</string>
     <string name="settings_verbose_boot_note">启动 macOS 时显示内核日志而非 Apple 标志。</string>
     <string name="settings_section_storage">存储</string>
-    <string name="settings_storage_usage">已用 %1$s / %2$s</string>
+    <string name="settings_storage_usage">%1$s / %2$s</string>
 
     <!-- Running session (MainActivity & SessionMenu) -->
     <string name="boot_show_log">显示日志</string>
@@ -119,7 +124,7 @@
     <string name="menu_force_stop">强制停止</string>
     <string name="menu_shutdown_hint">关机与按下 Mac 电源键相同，macOS 会弹出“关机、重新启动、睡眠”选项。</string>
     <string name="dialog_force_stop_title">强制停止 %1$s？</string>
-    <string name="dialog_force_stop_message">这相当于直接断电。macOS 中未保存的数据将会丢失，下次启动可能需要修复磁盘。</string>
+    <string name="dialog_force_stop_message">macOS 中未保存的数据将会丢失。</string>
     <string name="dialog_cancel">取消</string>
     <string name="dialog_ok">确定</string>
 
@@ -143,8 +148,8 @@
     <string name="new_section_mac">此 Mac</string>
     <string name="new_on_phone">已在本机 · %1$s</string>
     <string name="new_download">下载 %1$s · %2$s</string>
-    <string name="new_note_recommended">已在 Hamachi 上测试：推荐。</string>
-    <string name="new_note_untested">尚未在 Hamachi 上测试。</string>
+    <string name="new_note_recommended">已验证</string>
+    <string name="new_note_untested">未测试</string>
     <string name="new_disk">磁盘</string>
     <string name="new_keep_image">保留恢复映像</string>
     <string name="new_keep_image_note">保留下载的映像（约 20 GB），以便再次安装。</string>
@@ -193,8 +198,8 @@
     <string name="mem_safe">安全：为 Android 和 GPU 留有足够内存。</string>
     <string name="mem_caution">注意：可以运行，但 Android 可能会关闭其他应用。</string>
     <string name="mem_risky">不推荐：内存不足时 Android 可能会停止 Mac。</string>
-    <string name="new_note_supported">支持（图形面向 macOS 26 及更高版本），此版本尚未测试。</string>
-    <string name="new_note_untested_old">未测试：图形面向 macOS 26 及更高版本，可能无法显示画面。</string>
+    <string name="new_note_supported">支持</string>
+    <string name="new_note_untested_old">未测试</string>
     <string name="new_versions_count">%1$d 个版本</string>
     <string name="new_version">版本</string>
     <string name="new_on_phone_short">已在本机上</string>
@@ -213,4 +218,18 @@
     <string name="menu_fit_screen">适配画面</string>
     <string name="fit_above_keyboard">画面已适配到键盘上方</string>
     <string name="fit_whole_window">画面已适配到整个窗口</string>
+    <string name="nav_back">返回</string>
+    <string name="settings_section_danger">管理</string>
+    <string name="settings_delete_mac">删除此 Mac</string>
+    <string name="settings_delete_running_note">删除前请先关闭此 Mac。</string>
+    <string name="dialog_delete_mac_title">删除 %1$s？</string>
+    <string name="dialog_delete_mac_message">这将永久删除此虚拟 Mac 及其磁盘（%1$s），无法撤销。</string>
+    <string name="dialog_delete">删除</string>
+    <string name="new_cancel_install">取消安装</string>
+    <string name="gpu_online_non_adreno">仅限 Adreno GPU。请使用系统默认驱动。</string>
+    <string name="mem_fixed_note">在这台 %2$d GB 设备上已固定为 %1$s，以便为 Android 和 GPU 留出足够内存。</string>
+    <string name="logs_share">分享日志</string>
+    <string name="logs_share_install">分享安装日志</string>
+    <string name="logs_subject">Hamachi 日志</string>
+    <string name="logs_none">还没有可分享的日志。</string>
 </resources>

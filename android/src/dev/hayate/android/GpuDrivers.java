@@ -24,6 +24,10 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -353,12 +357,12 @@ final class GpuDrivers {
     /** Downloads an online driver .zip with progress updates and installs it. */
     static InstalledDriver downloadAndInstall(Context c, OnlineDriver drv, ProgressCallback progress) throws IOException {
         HttpURLConnection conn = openGet(drv.downloadUrl);
+        File tmp = new File(c.getCacheDir(), "drv_dl_" + System.currentTimeMillis() + ".zip");
         try {
             int code = conn.getResponseCode();
             if (code != 200) throw new IOException("HTTP " + code);
             long total = conn.getContentLengthLong();
             if (total <= 0) total = drv.sizeBytes;
-            File tmp = new File(c.getCacheDir(), "drv_dl_" + System.currentTimeMillis() + ".zip");
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[32768];
                 long done = 0;
@@ -379,75 +383,149 @@ final class GpuDrivers {
                 InstalledDriver installed = installFromZipStream(c, fis, drv.id, drv.title, drv.repo);
                 if (progress != null) progress.onProgress(100);
                 return installed;
-            } finally {
-                tmp.delete();
             }
         } finally {
+            tmp.delete();
             conn.disconnect();
         }
     }
 
-    /**
-     * Fetches the latest AdrenoTools/Turnip driver releases from curated GitHub repositories and
-     * ranks them according to the device's detected GPU family.
-     */
+    private static final long CATALOG_CACHE_TTL_MS = 10 * 60 * 1000L;
+
     static List<OnlineDriver> fetchOnlineCatalog(GpuInfo gpu) throws IOException {
-        List<OnlineDriver> out = new ArrayList<>();
-        IOException lastErr = null;
+        return fetchOnlineCatalog(null, gpu, true);
+    }
+
+    /**
+     * Fetches the latest AdrenoTools/Turnip driver releases concurrently from curated GitHub
+     * repositories, with a 10-minute on-disk cache. Returns empty immediately on non-Adreno GPUs.
+     */
+    static List<OnlineDriver> fetchOnlineCatalog(Context c, GpuInfo gpu, boolean forceRefresh) throws IOException {
+        if (gpu == null || gpu.family == GpuFamily.NON_ADRENO) {
+            return Collections.emptyList();
+        }
+        File cacheFile = c != null
+            ? new File(c.getCacheDir(), "gpu_catalog_" + gpu.family.name().toLowerCase(Locale.US) + "_" + gpu.adrenoModel + ".json")
+            : null;
+        if (!forceRefresh && cacheFile != null && cacheFile.isFile()
+            && (System.currentTimeMillis() - cacheFile.lastModified()) < CATALOG_CACHE_TTL_MS) {
+            List<OnlineDriver> cached = readCatalogCache(cacheFile);
+            if (cached != null) return cached;
+        }
 
         // Curated open-source & AdrenoTools driver feeds
-        String[][] feeds = new String[][] {
+        final String[][] feeds = new String[][] {
             {"The412Banner/Banners-Turnip", "2"},
             {"whitebelyash/AdrenoToolsDrivers", "2"},
             {"Weab-chan/freedreno_turnip-CI", "2"},
             {"K11MCH1/AdrenoToolsDrivers", "3"}
         };
 
-        for (String[] feed : feeds) {
-            String repo = feed[0];
-            int perPage = Integer.parseInt(feed[1]);
-            try {
-                String json = httpGetString("https://api.github.com/repos/" + repo + "/releases?per_page=" + perPage);
-                JSONArray arr = new JSONArray(json);
-                for (int i = 0; i < arr.length(); i++) {
-                    JSONObject rel = arr.getJSONObject(i);
-                    String tag = rel.optString("tag_name", "");
-                    String relName = rel.optString("name", tag);
-                    JSONArray assets = rel.optJSONArray("assets");
-                    if (assets == null) continue;
-                    for (int j = 0; j < assets.length(); j++) {
-                        JSONObject a = assets.getJSONObject(j);
-                        String assetName = a.optString("name", "");
-                        String lower = assetName.toLowerCase(Locale.US);
-                        if (!lower.endsWith(".zip")) continue;
-                        // Skip non-Android Linux/Wayland builds
-                        if (lower.contains("-linux") || lower.contains("-wayland")) continue;
-                        String url = a.optString("browser_download_url", "");
-                        if (url.isEmpty()) continue;
-                        long size = a.optLong("size", 0);
-
-                        boolean rec = isRecommendedFor(gpu, repo, lower);
-                        boolean relevant = isRelevantFor(gpu, repo, lower);
-                        if (!relevant) continue;
-
-                        String id = sanitizeId(repo.replace('/', '_') + "_" + stripExt(assetName));
-                        String title = stripExt(assetName).replace('_', ' ');
-                        String notes = repo + " · " + Ui.bytes(size);
-                        out.add(new OnlineDriver(id, repo, title, assetName, tag, url, size, rec, notes));
-                    }
-                }
-            } catch (IOException e) {
-                lastErr = e;
-            } catch (Exception ignored) {
+        ExecutorService pool = Executors.newFixedThreadPool(feeds.length);
+        List<Future<List<OnlineDriver>>> futures = new ArrayList<>();
+        try {
+            for (final String[] feed : feeds) {
+                futures.add(pool.submit(() -> fetchFeed(gpu, feed[0], Integer.parseInt(feed[1]))));
             }
-        }
-        if (out.isEmpty() && lastErr != null) throw lastErr;
+            List<OnlineDriver> out = new ArrayList<>();
+            IOException lastErr = null;
+            long deadline = System.currentTimeMillis() + 14_000L;
+            for (Future<List<OnlineDriver>> f : futures) {
+                long rem = Math.max(250L, deadline - System.currentTimeMillis());
+                try {
+                    out.addAll(f.get(rem, TimeUnit.MILLISECONDS));
+                } catch (Exception e) {
+                    Throwable cause = e.getCause();
+                    lastErr = cause instanceof IOException ? (IOException) cause : new IOException(e.getMessage(), e);
+                }
+            }
+            if (out.isEmpty() && lastErr != null) throw lastErr;
 
-        Collections.sort(out, (a, b) -> {
-            if (a.recommended != b.recommended) return a.recommended ? -1 : 1;
-            return a.title.compareToIgnoreCase(b.title);
-        });
+            Collections.sort(out, (a, b) -> {
+                if (a.recommended != b.recommended) return a.recommended ? -1 : 1;
+                return a.title.compareToIgnoreCase(b.title);
+            });
+            if (cacheFile != null && !out.isEmpty()) writeCatalogCache(cacheFile, out);
+            return out;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static List<OnlineDriver> fetchFeed(GpuInfo gpu, String repo, int perPage) throws IOException {
+        List<OnlineDriver> out = new ArrayList<>();
+        String json = httpGetString("https://api.github.com/repos/" + repo + "/releases?per_page=" + perPage);
+        try {
+            JSONArray arr = new JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject rel = arr.getJSONObject(i);
+                String tag = rel.optString("tag_name", "");
+                JSONArray assets = rel.optJSONArray("assets");
+                if (assets == null) continue;
+                for (int j = 0; j < assets.length(); j++) {
+                    JSONObject a = assets.getJSONObject(j);
+                    String assetName = a.optString("name", "");
+                    String lower = assetName.toLowerCase(Locale.US);
+                    if (!lower.endsWith(".zip")) continue;
+                    if (lower.contains("-linux") || lower.contains("-wayland")) continue;
+                    String url = a.optString("browser_download_url", "");
+                    if (url.isEmpty()) continue;
+                    long size = a.optLong("size", 0);
+
+                    boolean rec = isRecommendedFor(gpu, repo, lower);
+                    if (!isRelevantFor(gpu, repo, lower)) continue;
+
+                    String id = sanitizeId(repo.replace('/', '_') + "_" + stripExt(assetName));
+                    String title = stripExt(assetName).replace('_', ' ');
+                    String notes = repo + " · " + Ui.bytes(size);
+                    out.add(new OnlineDriver(id, repo, title, assetName, tag, url, size, rec, notes));
+                }
+            }
+        } catch (Exception e) {
+            throw new IOException("Parse error for " + repo, e);
+        }
         return out;
+    }
+
+    private static List<OnlineDriver> readCatalogCache(File f) {
+        try {
+            String txt = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            JSONArray arr = new JSONArray(txt);
+            List<OnlineDriver> out = new ArrayList<>(arr.length());
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                out.add(new OnlineDriver(
+                    o.getString("id"), o.getString("repo"), o.getString("title"),
+                    o.getString("assetName"), o.optString("version", ""),
+                    o.getString("downloadUrl"), o.optLong("sizeBytes", 0),
+                    o.optBoolean("recommended", false), o.optString("notes", "")
+                ));
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static void writeCatalogCache(File f, List<OnlineDriver> list) {
+        try {
+            JSONArray arr = new JSONArray();
+            for (OnlineDriver d : list) {
+                JSONObject o = new JSONObject();
+                o.put("id", d.id);
+                o.put("repo", d.repo);
+                o.put("title", d.title);
+                o.put("assetName", d.assetName);
+                o.put("version", d.version);
+                o.put("downloadUrl", d.downloadUrl);
+                o.put("sizeBytes", d.sizeBytes);
+                o.put("recommended", d.recommended);
+                o.put("notes", d.notes);
+                arr.put(o);
+            }
+            Files.write(f.toPath(), arr.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
     }
 
     private static boolean isRecommendedFor(GpuInfo gpu, String repo, String lowerAsset) {

@@ -1,6 +1,7 @@
 package dev.hayate.android;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -35,6 +36,8 @@ final class SeriesArt extends View {
     private final boolean screen;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path hi = new Path(), band = new Path(), shade = new Path(), line = new Path();
+    private Bitmap cache;
+    private int cacheW, cacheH, cacheMajor = Integer.MIN_VALUE;
 
     /** {@code screen}: the 16:10 picture; else a square tile. */
     SeriesArt(Context c, int major, boolean screen) {
@@ -61,12 +64,28 @@ final class SeriesArt extends View {
         shade.close();
         line.moveTo(-5, 58);
         line.cubicTo(24, 30, 54, 80, 105, 36);
-        setLayerType(LAYER_TYPE_SOFTWARE, null); // the blurred shadow
+    }
+
+    private void dropCache() {
+        if (cache != null) {
+            cache.recycle();
+            cache = null;
+        }
+        cacheW = 0;
+        cacheH = 0;
+        cacheMajor = Integer.MIN_VALUE;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        dropCache();
+        super.onDetachedFromWindow();
     }
 
     void setMajor(int major) {
         if (this.major != major) {
             this.major = major;
+            dropCache();
             invalidate();
         }
     }
@@ -87,20 +106,29 @@ final class SeriesArt extends View {
     }
 
     @Override
-    protected void onDraw(Canvas canvas) {
-        float w = getWidth(), h = getHeight();
-        if (w <= 0 || h <= 0) return;
+    protected void onDraw(Canvas out) {
+        int iw = getWidth(), ih = getHeight();
+        if (iw <= 0 || ih <= 0) return;
+        if (cache == null || cacheW != iw || cacheH != ih || cacheMajor != major) {
+            dropCache();
+            cache = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888);
+            cacheW = iw;
+            cacheH = ih;
+            cacheMajor = major;
+            renderInto(new Canvas(cache), iw, ih);
+        }
+        out.drawBitmap(cache, 0, 0, null);
+    }
+
+    private void renderInto(Canvas canvas, float w, float h) {
         int[] c = colors(major);
         // Reims-Go's two shapes, in their own units (a 64 x 64 tile, a 160 x 100 screen).
         float pw = screen ? 160 : 64, size = screen ? 76 : 38, rim = screen ? 1.1f : 2.2f, shadow = screen ? 2.4f : 1.6f,
             glass = screen ? 1f : 1.6f, shadeA = screen ? 0.36f : 0.7f;
         float unit = w / pw;
-        float radius = Math.min(w, h) * (screen ? 0.08f : 0.22f);
 
         canvas.save();
-        Path clip = new Path();
-        clip.addRoundRect(0, 0, w, h, radius, radius, Path.Direction.CW);
-        canvas.clipPath(clip);
+        canvas.clipRect(0, 0, w, h);
         paint.reset();
         paint.setAntiAlias(true);
         paint.setShader(new LinearGradient(0, 0, w, h, c, new float[] {0, 0.38f, 0.72f, 1}, Shader.TileMode.CLAMP));

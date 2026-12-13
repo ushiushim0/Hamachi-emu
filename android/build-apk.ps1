@@ -12,10 +12,14 @@ $repo=Split-Path -Parent $here
 # bridge); HAYATE_VERSION_CODE / HAYATE_VERSION_NAME: its version (default 2 / 0.1.1).
 $dev=Split-Path -Parent $repo
 $tools=if($env:HAYATE_ANDROID_TOOLS){$env:HAYATE_ANDROID_TOOLS}else{Join-Path $dev 'fold-display\tools'}
-$env:JAVA_HOME=Join-Path $tools 'jdk'
-$env:Path="$env:JAVA_HOME\bin;$env:Path"
-$bt=Join-Path $tools 'android-sdk\build-tools\36.0.0'
-$jar=Join-Path $tools 'android-sdk\platforms\android-36\android.jar'
+$bundledJdk=Join-Path $tools 'jdk'
+if(Test-Path $bundledJdk){
+  $env:JAVA_HOME=$bundledJdk
+  $env:Path="$env:JAVA_HOME\bin;$env:Path"
+}
+$sdk=if(Test-Path (Join-Path $tools 'android-sdk')){Join-Path $tools 'android-sdk'}elseif($env:ANDROID_HOME){$env:ANDROID_HOME}elseif($env:ANDROID_SDK_ROOT){$env:ANDROID_SDK_ROOT}else{Join-Path $tools 'android-sdk'}
+$bt=Join-Path $sdk 'build-tools\36.0.0'
+$jar=Join-Path $sdk 'platforms\android-36\android.jar'
 $ndk=if($env:ANDROID_NDK_HOME){$env:ANDROID_NDK_HOME}else{Join-Path $dev 'henge-android\toolchain\android-ndk-r28c'}
 $ndkbin=Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin'
 $release=[bool]$env:HAYATE_RELEASE
@@ -53,6 +57,26 @@ foreach($extra in 'libhook_impl.so','libmain_hook.so','libfile_redirect_hook.so'
 # HAYATE_REIMS_LIB names one (21 MB, 8 MB of the APK).
 if($env:HAYATE_LIB -and -not $env:HAYATE_REIMS_LIB){ 'libreims_vgpu.so left out: Henge engine' }
 elseif(Test-Path $reims){ Copy-Item $reims (Join-Path $out 'lib\arm64-v8a\libreims_vgpu.so'); $libs+='libreims_vgpu.so' } else { "no ${reims}: the app has no GPU" }
+
+# Verify Android 15+ 16 KB ELF LOAD alignment on every real native .so bundled in the APK.
+$readelf=Join-Path $ndkbin 'llvm-readelf.exe'
+if(Test-Path $readelf){
+  foreach($l in $libs){
+    if($l -eq 'libm2vtool.so'){ continue }
+    $soPath=Join-Path $out "lib\arm64-v8a\$l"
+    $phdrs=& $readelf -l $soPath 2>&1
+    $badAlign=@()
+    foreach($line in $phdrs){
+      if($line -match '^\s*LOAD\s+.*\s+(0x[0-9a-fA-F]+)\s*$'){
+        $align=[Convert]::ToInt64($Matches[1], 16)
+        if($align -lt 0x4000){ $badAlign += $Matches[1] }
+      }
+    }
+    if($badAlign.Count -gt 0){
+      Write-Warning "16 KB page alignment warning: $l has LOAD align $($badAlign -join ', ')"
+    }
+  }
+}
 
 $compiled=Join-Path $out 'res.zip'
 & "$bt\aapt2.exe" compile --dir (Join-Path $here 'res') -o $compiled
