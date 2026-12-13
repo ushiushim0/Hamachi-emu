@@ -186,6 +186,8 @@ public final class NewMacActivity extends Activity {
                 ? Ui.bottomAccent(this, Ui.CARD_PRESSED, Ui.PRIMARY_BG, 2)
                 : Ui.rippleFlat(Ui.SURFACE, Ui.RIPPLE_LIGHT));
             SeriesArt art = new SeriesArt(this, s.major, false);
+            art.setBackground(Ui.round(Ui.CARD_ALT, 10));
+            art.setClipToOutline(true);
             t.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 60)));
             String sn = Catalog.seriesName(s.major);
             TextView label = Ui.text(this, sn != null ? sn : "macOS " + s.major, 12, on ? Ui.TEXT : Ui.DIM);
@@ -211,7 +213,10 @@ public final class NewMacActivity extends Activity {
         detailSec.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 14));
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(new SeriesArt(this, chosenSeries.major, true), new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 60)));
+        SeriesArt screenArt = new SeriesArt(this, chosenSeries.major, true);
+        screenArt.setBackground(Ui.round(Ui.CARD_ALT, 10));
+        screenArt.setClipToOutline(true);
+        head.addView(screenArt, new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 60)));
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
         names.setPadding(Ui.dp(this, 14), 0, 0, 0);
@@ -229,15 +234,15 @@ public final class NewMacActivity extends Activity {
         for (Catalog.Release r : chosenSeries.releases) {
             boolean on = r == chosen;
             boolean tested = r.status() == Catalog.TESTED_OK;
-            TextView chip = Ui.tnum(Ui.text(this, r.version, 13, on ? Ui.PRIMARY_FG : Ui.DIM));
+            TextView chip = Ui.tnum(Ui.text(this, r.version, 13, on ? Ui.TEXT : Ui.DIM));
             chip.setTypeface(on ? Ui.medium() : Typeface.DEFAULT);
             chip.setGravity(Gravity.CENTER_VERTICAL);
             chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
             chip.setBackground(on
-                ? Ui.rippleFlat(Ui.PRIMARY_BG, Ui.RIPPLE_DARK)
-                : Ui.rippleFlat(Ui.SURFACE, Ui.RIPPLE_LIGHT));
+                ? Ui.rippleRound(Ui.SELECTED, Ui.RIPPLE_LIGHT, Ui.PILL)
+                : Ui.rippleRound(Ui.SURFACE, Ui.RIPPLE_LIGHT, Ui.PILL));
             if (tested) {
-                Ui.setLeadingIcon(this, chip, R.drawable.ic_check, 13, on ? Ui.PRIMARY_FG : Ui.GOOD, 5);
+                Ui.setLeadingIcon(this, chip, R.drawable.ic_check, 13, Ui.GOOD, 5);
             }
             chip.setOnClickListener(v -> {
                 chosen = r;
@@ -408,7 +413,7 @@ public final class NewMacActivity extends Activity {
             row.addView(line);
 
             ProgressBar bar = Ui.bar(this);
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 2));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 5));
             bp.topMargin = Ui.dp(this, 12);
             row.addView(bar, bp);
             TextView detail = Ui.tnum(Ui.text(this, "", 12.5f, Ui.DIM));
@@ -425,9 +430,10 @@ public final class NewMacActivity extends Activity {
             stageRow[i] = row;
             Ui.addRow(stagesSec, row);
         }
-        col.addView(Ui.divider(this));
-        col.addView(stagesSec);
-        col.addView(Ui.divider(this));
+        LinearLayout.LayoutParams ssp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ssp.topMargin = Ui.dp(this, 12);
+        col.addView(stagesSec, ssp);
 
         doneBox = new LinearLayout(this);
         doneBox.setOrientation(LinearLayout.VERTICAL);
@@ -454,8 +460,8 @@ public final class NewMacActivity extends Activity {
             boolean done = i < cur || (i == ST_DOWNLOAD && j.local), now = i == cur && !j.finished;
             boolean failedHere = j.finished && !j.ok && i == j.stage;
 
-            stageBadgeWrap[i].setBackground(Ui.flat(
-                done ? Ui.GOOD : failedHere ? Ui.BAD : now ? Ui.PRIMARY_BG : Ui.SURFACE));
+            stageBadgeWrap[i].setBackground(Ui.round(
+                done ? Ui.GOOD : failedHere ? Ui.BAD : now ? Ui.PRIMARY_BG : Ui.CARD_ALT, Ui.PILL));
             if (done || failedHere) {
                 stageBadgeNum[i].setVisibility(View.GONE);
                 stageBadgeIcon[i].setVisibility(View.VISIBLE);
