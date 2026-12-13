@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Insets;
@@ -41,36 +42,43 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 /**
- * Hamachi's visual design system: flat, sharp-edged neutral graphite surfaces, 1px hairline
- * dividers, zero rounded card boxes or capsule borders, tabular numerals, and dark-safe dialogs
- * across Android Dark and Light modes.
+ * Hamachi's look, from its icon: an indigo (ai-iro) night behind a yellowtail nigiri. Deep indigo pages,
+ * rounded grouped cards (at home beside One UI's settings), warm rice-white text and a coral accent for the
+ * one main action on a screen, the sliders and the switches.
  */
 final class Ui {
-    static final int PAGE = 0xff09090b;
-    static final int SURFACE = 0xff151519;
-    static final int CARD = 0x00000000;
-    static final int CARD_ALT = 0xff1b1b21;
-    static final int CARD_PRESSED = 0xff24242c;
-    static final int BORDER = 0xff26262e;
-    static final int HAIRLINE = 0xff1e1e24;
+    static final int PAGE = 0xff0c0f1a;
+    static final int SURFACE = 0xff161b2b;
+    static final int CARD = SURFACE;
+    static final int CARD_ALT = 0xff1f2538;
+    static final int CARD_PRESSED = 0xff262e45;
+    static final int BORDER = 0xff2b3349;
+    static final int HAIRLINE = 0xff232a3e;
+    /** A chosen option among several (segments, chips): lighter indigo, not the coral of the main action. */
+    static final int SELECTED = 0xff3a4566;
 
-    static final int TEXT = 0xfff4f4f6;
-    static final int DIM = 0xff8b8b96;
-    static final int FAINT = 0xff595963;
+    static final int TEXT = 0xfff3f1ec;
+    static final int DIM = 0xff9ca2b4;
+    static final int FAINT = 0xff6a7189;
 
-    static final int PRIMARY_BG = 0xfff4f4f6;
-    static final int PRIMARY_FG = 0xff09090b;
+    static final int PRIMARY_BG = 0xfff28c7c;
+    static final int PRIMARY_FG = 0xff2a100c;
 
-    static final int ACCENT = 0xff3b82f6;
-    static final int GOOD = 0xff30d158;
-    static final int WARN = 0xffffb340;
-    static final int BAD = 0xffff453a;
-    static final int BAD_SOFT = 0xff261214;
+    static final int ACCENT = 0xff86aefc;
+    static final int GOOD = 0xff4fd18b;
+    static final int WARN = 0xfff5b851;
+    static final int BAD = 0xffff6b63;
+    static final int BAD_SOFT = 0xff35181c;
 
     static final int RIPPLE_LIGHT = 0x22ffffff;
-    static final int RIPPLE_DARK = 0x22000000;
+    static final int RIPPLE_DARK = 0x26000000;
 
     static final int ZONE_GREEN = GOOD, ZONE_YELLOW = WARN, ZONE_RED = BAD;
+
+    /** Corner radii (dp): cards, buttons and tiles, small controls; PILL makes a capsule. */
+    static final float R_CARD = 20, R_BUTTON = 14, R_SMALL = 10, PILL = 999;
+
+    private static final Object CARD_TAG = new Object();
 
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
@@ -101,22 +109,46 @@ final class Ui {
         }
     }
 
-    static Drawable flat(int color) {
-        return new ColorDrawable(color);
+    /** Pixels for dp without a Context (drawables made in static helpers). */
+    static float px(float dp) {
+        return dp * Resources.getSystem().getDisplayMetrics().density;
     }
 
+    static GradientDrawable round(int color, float radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(px(radiusDp));
+        return d;
+    }
+
+    static GradientDrawable outline(int fill, int stroke, float strokeDp, float radiusDp) {
+        GradientDrawable d = round(fill, radiusDp);
+        d.setStroke(Math.max(1, Math.round(px(strokeDp))), stroke);
+        return d;
+    }
+
+    /** A filled shape (rounded, R_BUTTON) for chips, badges and selections. */
+    static Drawable flat(int color) {
+        return round(color, R_SMALL);
+    }
+
+    /** A pressable filled shape, rounded (R_BUTTON); with no fill, a plain rectangle (rows inside cards). */
     static Drawable rippleFlat(int fill, int rippleColor) {
-        Drawable content = fill != 0 ? new ColorDrawable(fill) : null;
-        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, new ColorDrawable(0xffffffff));
+        return fill != 0 ? rippleRound(fill, rippleColor, R_BUTTON)
+            : new RippleDrawable(ColorStateList.valueOf(rippleColor), null, new ColorDrawable(0xffffffff));
+    }
+
+    static Drawable rippleRound(int fill, int rippleColor, float radiusDp) {
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), round(fill, radiusDp), round(0xffffffff, radiusDp));
+    }
+
+    /** A selected tile: the fill with a coral ring. */
+    static Drawable selected(int fill) {
+        return outline(fill, PRIMARY_BG, 2, R_BUTTON);
     }
 
     static Drawable bottomAccent(Context c, int bg, int accentColor, int thicknessDp) {
-        LayerDrawable ld = new LayerDrawable(new Drawable[] {
-            new ColorDrawable(accentColor),
-            new ColorDrawable(bg)
-        });
-        ld.setLayerInset(1, 0, 0, 0, Math.max(1, dp(c, thicknessDp)));
-        return ld;
+        return selected(bg);
     }
 
     static Drawable bottomHairline(int bg, int lineColor) {
@@ -158,10 +190,13 @@ final class Ui {
         return iv;
     }
 
-    /** Crisp inline status text — no capsule, no box border, no bubble dot. */
+    /** A small status chip: the colour's text on a faint wash of it. */
     static TextView statusTag(Context c, String label, int color) {
         TextView t = text(c, label, 12, color);
         t.setTypeface(MEDIUM);
+        t.setLineSpacing(0, 1f);
+        t.setPadding(dp(c, 9), dp(c, 3), dp(c, 9), dp(c, 4));
+        t.setBackground(round((color & 0x00ffffff) | 0x24000000, PILL));
         return t;
     }
 
@@ -192,7 +227,7 @@ final class Ui {
 
             if (showBack) {
                 FrameLayout barCenter = new FrameLayout(a);
-                barCenter.setBackground(bottomHairline(PAGE, HAIRLINE));
+                barCenter.setBackgroundColor(PAGE);
 
                 LinearLayout bar = new LinearLayout(a);
                 bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -212,7 +247,7 @@ final class Ui {
                 titleWrap.setOrientation(LinearLayout.VERTICAL);
                 titleWrap.setPadding(dp(a, 6), 0, 0, 0);
                 if (title != null) {
-                    tvTitle = text(a, title, 18, TEXT);
+                    tvTitle = text(a, title, 19, TEXT);
                     tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
                     tvTitle.setLetterSpacing(-0.015f);
                     tvTitle.setSingleLine(true);
@@ -273,9 +308,10 @@ final class Ui {
 
             if (!showBack) {
                 if (title != null) {
-                    tvTitle = text(a, title, 26, TEXT);
+                    tvTitle = text(a, title, 30, TEXT);
                     tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
                     tvTitle.setLetterSpacing(-0.02f);
+                    tvTitle.setPadding(dp(a, 4), dp(a, 12), 0, dp(a, 4));
                     column.addView(tvTitle);
                 }
                 if (subtitle != null) {
@@ -301,28 +337,41 @@ final class Ui {
         return t;
     }
 
-    /** Flush-left section label with a 1px bottom hairline. */
+    /** A section's label, over its card. */
     static TextView heading(Context c, String s) {
-        TextView t = text(c, s.toUpperCase(java.util.Locale.getDefault()), 11.5f, FAINT);
+        TextView t = text(c, s, 13.5f, DIM);
         t.setTypeface(MEDIUM);
-        t.setLetterSpacing(0.08f);
-        t.setPadding(0, dp(c, 24), 0, dp(c, 8));
-        t.setBackground(bottomHairline(PAGE, HAIRLINE));
+        t.setPadding(dp(c, 6), dp(c, 24), dp(c, 6), dp(c, 9));
         return t;
     }
 
-    /** Flat borderless section container — rows separated by 1px horizontal hairlines. */
+    /** A rounded group of rows (addRow), with inset dividers between them. */
     static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackground(round(SURFACE, R_CARD));
+        l.setClipToOutline(true);
+        l.setPadding(dp(c, 16), dp(c, 2), dp(c, 16), dp(c, 2));
+        l.setTag(CARD_TAG);
         return l;
     }
 
+    /** A row into a section; in a card it reaches the card's edges (its press ripple too), its content inset. */
     static void addRow(LinearLayout section, View row) {
+        Context c = section.getContext();
         if (section.getChildCount() > 0) {
-            section.addView(divider(section.getContext()));
+            section.addView(divider(c));
         }
-        section.addView(row);
+        if (section.getTag() != CARD_TAG) {
+            section.addView(row);
+            return;
+        }
+        int in = dp(c, 16);
+        row.setPadding(row.getPaddingLeft() + in, row.getPaddingTop(), row.getPaddingRight() + in, row.getPaddingBottom());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = -in;
+        lp.rightMargin = -in;
+        section.addView(row, lp);
     }
 
     static LinearLayout row(Context c, String title, String value, int titleColor, View.OnClickListener click) {
@@ -368,34 +417,28 @@ final class Ui {
     }
 
     static void styleSwitch(Switch s, Context c) {
-        GradientDrawable trackOn = new GradientDrawable();
-        trackOn.setColor(PRIMARY_BG);
-        trackOn.setSize(dp(c, 40), dp(c, 20));
-
-        GradientDrawable trackOff = new GradientDrawable();
-        trackOff.setColor(0xff26262f);
-        trackOff.setSize(dp(c, 40), dp(c, 20));
-
         StateListDrawable track = new StateListDrawable();
-        track.addState(new int[] {android.R.attr.state_checked}, trackOn);
-        track.addState(new int[] {}, trackOff);
+        GradientDrawable on = round(PRIMARY_BG, PILL), off = round(0xff2c3550, PILL);
+        on.setSize(dp(c, 44), dp(c, 26));
+        off.setSize(dp(c, 44), dp(c, 26));
+        track.addState(new int[] {android.R.attr.state_checked}, on);
+        track.addState(new int[] {}, off);
 
-        GradientDrawable thumbOnCore = new GradientDrawable();
-        thumbOnCore.setColor(PRIMARY_FG);
-        thumbOnCore.setSize(dp(c, 12), dp(c, 12));
-
-        GradientDrawable thumbOffCore = new GradientDrawable();
-        thumbOffCore.setColor(0xff8e8e9a);
-        thumbOffCore.setSize(dp(c, 12), dp(c, 12));
-
-        int ins = dp(c, 4);
+        GradientDrawable thumbOn = new GradientDrawable(), thumbOff = new GradientDrawable();
+        thumbOn.setShape(GradientDrawable.OVAL);
+        thumbOn.setColor(0xffffffff);
+        thumbOn.setSize(dp(c, 20), dp(c, 20));
+        thumbOff.setShape(GradientDrawable.OVAL);
+        thumbOff.setColor(0xffb8bdcc);
+        thumbOff.setSize(dp(c, 20), dp(c, 20));
+        int ins = dp(c, 3);
         StateListDrawable thumb = new StateListDrawable();
-        thumb.addState(new int[] {android.R.attr.state_checked}, new InsetDrawable(thumbOnCore, ins));
-        thumb.addState(new int[] {}, new InsetDrawable(thumbOffCore, ins));
+        thumb.addState(new int[] {android.R.attr.state_checked}, new InsetDrawable(thumbOn, ins));
+        thumb.addState(new int[] {}, new InsetDrawable(thumbOff, ins));
 
         s.setTrackDrawable(track);
         s.setThumbDrawable(thumb);
-        s.setSwitchMinWidth(dp(c, 40));
+        s.setSwitchMinWidth(dp(c, 44));
     }
 
     /** A flat toggle row (optional concise note). */
@@ -424,10 +467,9 @@ final class Ui {
     }
 
     static void styleSeekBar(SeekBar bar, Context c, int accentColor) {
-        int h = dp(c, 3);
-        ColorDrawable bg = new ColorDrawable(0xff25252e);
-        ColorDrawable prog = new ColorDrawable(accentColor);
-        ClipDrawable clip = new ClipDrawable(prog, Gravity.START, ClipDrawable.HORIZONTAL);
+        int h = dp(c, 5);
+        GradientDrawable bg = round(0xff2c3550, PILL);
+        ClipDrawable clip = new ClipDrawable(round(accentColor, PILL), Gravity.START, ClipDrawable.HORIZONTAL);
         LayerDrawable ld = new LayerDrawable(new Drawable[] {bg, clip});
         ld.setId(0, android.R.id.background);
         ld.setId(1, android.R.id.progress);
@@ -437,17 +479,18 @@ final class Ui {
         ld.setLayerGravity(1, Gravity.CENTER_VERTICAL);
         bar.setProgressDrawable(ld);
         bar.setThumb(makeThumb(c, accentColor));
-        bar.setThumbOffset(dp(c, 5));
+        bar.setThumbOffset(dp(c, 11));
         bar.setSplitTrack(false);
-        bar.setPadding(dp(c, 5), dp(c, 10), dp(c, 5), dp(c, 8));
+        bar.setPadding(dp(c, 11), dp(c, 12), dp(c, 11), dp(c, 10));
     }
 
-    /** Crisp sharp vertical rectangular fader thumb. */
+    /** A round slider thumb: white with a ring of the colour. */
     private static Drawable makeThumb(Context c, int color) {
         GradientDrawable d = new GradientDrawable();
-        d.setShape(GradientDrawable.RECTANGLE);
-        d.setColor(color);
-        d.setSize(dp(c, 10), dp(c, 18));
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(0xffffffff);
+        d.setStroke(dp(c, 4), color);
+        d.setSize(dp(c, 22), dp(c, 22));
         return d;
     }
 
@@ -555,8 +598,8 @@ final class Ui {
             @Override
             public void draw(Canvas cv) {
                 Rect b = getBounds();
-                float h = dp(c, 3), y = b.centerY() - h / 2, w = b.width(), x0 = b.left;
-                float gap = dp(c, 2);
+                float h = dp(c, 5), y = b.centerY() - h / 2, w = b.width(), x0 = b.left;
+                float gap = dp(c, 3);
                 float[] ends = {fSafe, fCaution, 1f};
                 int[] cols = {ZONE_GREEN, ZONE_YELLOW, ZONE_RED};
                 float from = 0;
@@ -566,7 +609,8 @@ final class Ui {
                     float r = x0 + ends[i] * w - (ends[i] < 1f ? gap * 0.5f : 0f);
                     if (r > l) {
                         p.setColor((cols[i] & 0x00ffffff) | 0xb0000000);
-                        cv.drawRect(l, y, r, y + h, p);
+                        p.setAntiAlias(true);
+                        cv.drawRoundRect(l, y, r, y + h, h / 2, h / 2, p);
                     }
                     from = ends[i];
                 }
@@ -583,9 +627,9 @@ final class Ui {
                 return PixelFormat.TRANSLUCENT;
             }
         });
-        bar.setThumbOffset(dp(c, 5));
+        bar.setThumbOffset(dp(c, 11));
         bar.setSplitTrack(false);
-        bar.setPadding(dp(c, 5), dp(c, 10), dp(c, 5), dp(c, 8));
+        bar.setPadding(dp(c, 11), dp(c, 12), dp(c, 11), dp(c, 10));
         bar.setMax(steps);
         bar.setProgress(Math.max(0, Math.min(steps, (value - min) / step)));
 
@@ -634,7 +678,8 @@ final class Ui {
         box.addView(head);
 
         LinearLayout seg = new LinearLayout(c);
-        seg.setBackgroundColor(SURFACE);
+        seg.setBackground(round(CARD_ALT, R_BUTTON));
+        seg.setPadding(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sp.topMargin = dp(c, 10);
@@ -645,8 +690,8 @@ final class Ui {
         paintSeg[0] = () -> {
             for (int j = 0; j < items.length; j++) {
                 boolean on = j == cur[0];
-                items[j].setBackground(on ? flat(PRIMARY_BG) : pressable(c));
-                items[j].setTextColor(on ? PRIMARY_FG : DIM);
+                items[j].setBackground(on ? round(SELECTED, R_SMALL) : rippleRound(CARD_ALT, RIPPLE_LIGHT, R_SMALL));
+                items[j].setTextColor(on ? TEXT : DIM);
                 items[j].setTypeface(on ? MEDIUM : Typeface.DEFAULT);
             }
         };
@@ -655,7 +700,7 @@ final class Ui {
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
-            t.setPadding(dp(c, 6), dp(c, 10), dp(c, 6), dp(c, 10));
+            t.setPadding(dp(c, 6), dp(c, 9), dp(c, 6), dp(c, 9));
             final int k = i;
             t.setOnClickListener(v -> {
                 cur[0] = k;
@@ -703,8 +748,8 @@ final class Ui {
         TextView b = text(c, s, 14.5f, fg);
         b.setTypeface(MEDIUM);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(c, 20), dp(c, 13), dp(c, 20), dp(c, 13));
-        b.setBackground(rippleFlat(color, rip));
+        b.setPadding(dp(c, 20), dp(c, 15), dp(c, 20), dp(c, 15));
+        b.setBackground(rippleRound(color, rip, R_BUTTON));
         if (iconRes != 0) setCenteredIconText(c, b, iconRes, s, 17, fg);
         b.setOnClickListener(click);
         return b;
@@ -738,8 +783,8 @@ final class Ui {
         TextView b = text(c, s, 13.5f, fg);
         b.setTypeface(MEDIUM);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(c, iconRes != 0 ? 13 : 16), dp(c, 9), dp(c, 16), dp(c, 9));
-        b.setBackground(rippleFlat(bg, rip));
+        b.setPadding(dp(c, iconRes != 0 ? 14 : 18), dp(c, 10), dp(c, 18), dp(c, 10));
+        b.setBackground(rippleRound(primary ? bg : CARD_ALT, rip, PILL));
         if (iconRes != 0) setLeadingIcon(c, b, iconRes, 15, fg, 7);
         b.setOnClickListener(click);
         return b;
@@ -756,19 +801,17 @@ final class Ui {
         tv.setCompoundDrawablePadding(dp(c, padDp));
     }
 
-    /** A razor-sharp 2dp flat progress bar. */
+    /** A rounded 5dp progress bar. */
     static ProgressBar bar(Context c) {
         ProgressBar p = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         p.setMax(1000);
-        ColorDrawable bg = new ColorDrawable(0xff1e1e26);
-        ColorDrawable fill = new ColorDrawable(PRIMARY_BG);
-        ClipDrawable clip = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
-        LayerDrawable ld = new LayerDrawable(new Drawable[] {bg, clip});
+        ClipDrawable clip = new ClipDrawable(round(PRIMARY_BG, PILL), Gravity.START, ClipDrawable.HORIZONTAL);
+        LayerDrawable ld = new LayerDrawable(new Drawable[] {round(0xff2c3550, PILL), clip});
         ld.setId(0, android.R.id.background);
         ld.setId(1, android.R.id.progress);
         p.setProgressDrawable(ld);
         p.setIndeterminateTintList(ColorStateList.valueOf(PRIMARY_BG));
-        int h = dp(c, 2);
+        int h = dp(c, 5);
         p.setMinimumHeight(h);
         p.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
         return p;
@@ -784,8 +827,8 @@ final class Ui {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(0xff141418);
-        box.setPadding(dp(a, 22), dp(a, 20), dp(a, 22), dp(a, 18));
+        box.setBackground(round(CARD_ALT, 24));
+        box.setPadding(dp(a, 24), dp(a, 22), dp(a, 24), dp(a, 18));
 
         if (title != null && !title.isEmpty()) {
             TextView t = text(a, title, 17, TEXT);
@@ -807,7 +850,7 @@ final class Ui {
             TextView neg = text(a, negativeLabel, 14, DIM);
             neg.setTypeface(MEDIUM);
             neg.setPadding(dp(a, 14), dp(a, 10), dp(a, 14), dp(a, 10));
-            neg.setBackground(pressable(a));
+            neg.setBackground(rippleRound(CARD_ALT, RIPPLE_LIGHT, PILL));
             neg.setOnClickListener(v -> d.dismiss());
             actions.addView(neg);
         }
@@ -818,7 +861,7 @@ final class Ui {
             TextView pos = text(a, positiveLabel, 14, lightBg ? PRIMARY_FG : 0xffffffff);
             pos.setTypeface(MEDIUM);
             pos.setPadding(dp(a, 16), dp(a, 10), dp(a, 16), dp(a, 10));
-            pos.setBackground(rippleFlat(col, lightBg ? RIPPLE_DARK : RIPPLE_LIGHT));
+            pos.setBackground(rippleRound(col, lightBg ? RIPPLE_DARK : RIPPLE_LIGHT, PILL));
             pos.setOnClickListener(v -> {
                 d.dismiss();
                 if (onPositive != null) onPositive.run();

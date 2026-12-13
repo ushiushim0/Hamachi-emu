@@ -59,7 +59,6 @@ public final class GpuDriversActivity extends Activity {
         importBtn.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
         instHead.addView(importBtn);
         col.addView(instHead);
-        col.addView(Ui.divider(this));
 
         installedSec = Ui.card(this);
         col.addView(installedSec);
@@ -71,7 +70,6 @@ public final class GpuDriversActivity extends Activity {
         refreshBtn.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
         onlineHead.addView(refreshBtn);
         col.addView(onlineHead);
-        col.addView(Ui.divider(this));
 
         onlineSec = Ui.card(this);
         col.addView(onlineSec);
@@ -97,11 +95,10 @@ public final class GpuDriversActivity extends Activity {
     private LinearLayout sectionHeader(String label) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.BOTTOM);
-        row.setPadding(0, Ui.dp(this, 22), 0, Ui.dp(this, 8));
-        TextView h = Ui.text(this, label.toUpperCase(java.util.Locale.getDefault()), 11.5f, Ui.FAINT);
-        h.setTypeface(Ui.medium());
-        h.setLetterSpacing(0.08f);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 8));
+        TextView h = Ui.heading(this, label);
+        h.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         row.addView(h, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         return row;
     }
@@ -313,7 +310,7 @@ public final class GpuDriversActivity extends Activity {
         row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         boolean already = GpuDrivers.findInstalled(this, d.id) != null;
-        boolean primaryBtn = d.recommended && !already;
+        boolean primaryBtn = false; /* one coral action a screen: these are many */
         TextView btn = Ui.pill(this,
             already ? R.drawable.ic_check : R.drawable.ic_download,
             already ? getString(R.string.gpu_installed_badge) : getString(R.string.gpu_download),

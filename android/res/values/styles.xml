@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Hamachi" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">#0B0E14</item>
-        <item name="android:colorBackground">#0B0E14</item>
-        <item name="android:statusBarColor">#0B0E14</item>
-        <item name="android:navigationBarColor">#0B0E14</item>
+        <item name="android:windowBackground">#0C0F1A</item>
+        <item name="android:colorBackground">#0C0F1A</item>
+        <item name="android:statusBarColor">#0C0F1A</item>
+        <item name="android:navigationBarColor">#0C0F1A</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorPrimary">#4E8DF5</item>
-        <item name="android:colorAccent">#4E8DF5</item>
-        <item name="android:textColorPrimary">#F2F4F8</item>
-        <item name="android:textColorSecondary">#94A0B5</item>
+        <item name="android:colorPrimary">#F28C7C</item>
+        <item name="android:colorAccent">#F28C7C</item>
+        <item name="android:textColorPrimary">#F3F1EC</item>
+        <item name="android:textColorSecondary">#9CA2B4</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>

@@ -69,7 +69,7 @@ final class SessionMenu {
 
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(0xf6141418);
+        panel.setBackground(Ui.round(0xf80c0f1a, 24));
         panel.setPadding(Ui.dp(a, 16), Ui.dp(a, 14), Ui.dp(a, 16), Ui.dp(a, 12));
         panel.setClickable(true);
         panel.setElevation(Ui.dp(a, 12));
@@ -121,7 +121,7 @@ final class SessionMenu {
         panel.addView(tiles2);
 
         if (running) {
-            panel.addView(Ui.divider(a));
+            Ui.spacer(panel, 12);
             LinearLayout rows = Ui.card(a);
             Ui.addRow(rows, Ui.iconRow(a, R.drawable.ic_power, a.getString(R.string.menu_shutdown), null, Ui.TEXT, false, v -> {
                 hide();

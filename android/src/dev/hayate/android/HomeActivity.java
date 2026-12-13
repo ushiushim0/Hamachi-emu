@@ -41,6 +41,20 @@ public final class HomeActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nmp.topMargin = Ui.dp(this, 16);
         page.column.addView(newMac, nmp);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) debugOpen(getIntent());
+    }
+
+    /** Debug builds only, for screenshots from adb (no taps there):
+        am start -n dev.hayate.android/.HomeActivity --es debug_open new|settings|gpu */
+    private void debugOpen(Intent in) {
+        String what = in != null ? in.getStringExtra("debug_open") : null;
+        if (what == null) return;
+        List<Machines.Mac> macs = Machines.all(this);
+        if (what.equals("new")) startActivity(new Intent(this, NewMacActivity.class));
+        else if (what.equals("gpu") && !macs.isEmpty())
+            startActivity(new Intent(this, GpuDriversActivity.class).putExtra("dir", macs.get(0).dir.getAbsolutePath()));
+        else if (what.equals("settings") && !macs.isEmpty())
+            startActivity(new Intent(this, MacSettingsActivity.class).putExtra("dir", macs.get(0).dir.getAbsolutePath()));
     }
 
     @Override
@@ -71,34 +85,40 @@ public final class HomeActivity extends Activity {
 
         if (emptyList) {
             TextView empty = Ui.text(this, getString(R.string.home_empty), 14, Ui.DIM);
-            empty.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 18));
+            empty.setPadding(Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20));
+            empty.setBackground(Ui.round(Ui.SURFACE, Ui.R_CARD));
             list.addView(empty);
-            list.addView(Ui.divider(this));
             return;
         }
         for (Machines.Mac m : macs) {
             if (installing != null && installing.getAbsolutePath().equals(m.dir.getAbsolutePath())) continue;
             boolean isRunning = running != null && running.getAbsolutePath().equals(m.dir.getAbsolutePath());
-            list.addView(vmRow(m, isRunning, running));
-            list.addView(Ui.divider(this));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (list.getChildCount() > 0) cp.topMargin = Ui.dp(this, 12);
+            list.addView(vmRow(m, isRunning, running), cp);
         }
     }
 
     private View vmRow(Machines.Mac m, boolean isRunning, File running) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 18));
+        c.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
+        c.setBackground(isRunning ? Ui.outline(Ui.SURFACE, (Ui.GOOD & 0x00ffffff) | 0x66000000, 1.5f, Ui.R_CARD)
+            : Ui.round(Ui.SURFACE, Ui.R_CARD));
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         SeriesArt icon = new SeriesArt(this, Catalog.majorOf(m.osName()), false);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
+        icon.setClipToOutline(true);
+        icon.setBackground(Ui.round(Ui.CARD_ALT, 12));
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
         ip.rightMargin = Ui.dp(this, 14);
         head.addView(icon, ip);
 
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Ui.text(this, m.name, 17, Ui.TEXT);
+        TextView name = Ui.text(this, m.name, 18, Ui.TEXT);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         name.setLetterSpacing(-0.01f);
         names.addView(name);
@@ -115,7 +135,7 @@ public final class HomeActivity extends Activity {
         }
         c.addView(head);
 
-        Ui.spacer(c, 10);
+        Ui.spacer(c, 14);
         c.addView(Ui.tnum(Ui.text(this, m.summary(this), 13, Ui.DIM)));
 
         long used = m.bytesUsed(), size = m.diskBytes();
@@ -140,7 +160,7 @@ public final class HomeActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(this, 14), 0, 0);
+        row.setPadding(0, Ui.dp(this, 16), 0, 0);
         TextView go = Ui.pill(this, R.drawable.ic_play, getString(isRunning ? R.string.home_open : R.string.home_start), true, v ->
             startActivity(new Intent(this, MainActivity.class).putExtra("dir", m.dir.getAbsolutePath())));
         boolean can = problem == null && installing == null && (running == null || isRunning);
