@@ -2,9 +2,12 @@ package dev.hayate.android;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -13,16 +16,22 @@ import android.widget.TextView;
 
 import java.io.File;
 
-/** One Mac's settings: name, memory, screen, GPU driver, input and startup, and storage. Saved as they change. */
+/** One Mac's settings: flat hairline-divided sections with crisp controls and minimal copy. */
 public final class MacSettingsActivity extends Activity {
+    private static final int[] TOUCH_ORDER = {
+        Machines.TOUCH_DIRECT,
+        Machines.TOUCH_NATIVE,
+        Machines.TOUCH_TRACKPAD
+    };
+
     private Machines.Mac mac;
     private TextView gpuDriverValue;
+    private TextView gpuHardwareLine;
+    private Ui.Page page;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().setStatusBarColor(Ui.PAGE);
-        getWindow().setNavigationBarColor(Ui.PAGE);
         String dir = getIntent().getStringExtra("dir");
         if (dir == null) {
             finish();
@@ -30,12 +39,18 @@ public final class MacSettingsActivity extends Activity {
         }
         mac = Machines.load(this, new File(dir));
         boolean running = getIntent().getBooleanExtra("running", false);
-        Ui.Page page = new Ui.Page(this, mac.name, mac.osName());
+        page = new Ui.Page(this, mac.name, mac.osName(), true);
         LinearLayout col = page.column;
-        if (running) note(col, getString(R.string.settings_running_note));
 
+        if (running) {
+            TextView runLine = Ui.text(this, getString(R.string.settings_running_note), 12.5f, Ui.GOOD);
+            runLine.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
+            col.addView(runLine);
+        }
+
+        // Name
         col.addView(Ui.heading(this, getString(R.string.settings_section_name)));
-        LinearLayout nameCard = Ui.card(this);
+        LinearLayout nameSec = Ui.card(this);
         EditText name = Ui.field(this, mac.name, getString(R.string.settings_name_hint));
         name.addTextChangedListener(new TextWatcher() {
             @Override
@@ -48,12 +63,14 @@ public final class MacSettingsActivity extends Activity {
             public void afterTextChanged(Editable e) {
                 String n = e.toString().trim();
                 mac.name = n.isEmpty() ? "Mac" : n;
+                if (page.titleView != null) page.titleView.setText(mac.name);
                 save();
             }
         });
-        nameCard.addView(name);
-        col.addView(nameCard);
+        Ui.addRow(nameSec, name);
+        col.addView(nameSec);
 
+        // Memory and CPU
         col.addView(Ui.heading(this, getString(R.string.settings_section_memory)));
         LinearLayout hw = Ui.card(this);
         Ui.memoryRow(hw, getString(R.string.settings_macos_memory), mac.ramMb - mac.ramMb % 512, v -> {
@@ -65,106 +82,175 @@ public final class MacSettingsActivity extends Activity {
                 mac.cpus = v;
                 save();
             });
-        TextView cpuNote = Ui.text(this, getString(R.string.settings_cpus_note, Machines.defaultCpus()), 13, Ui.DIM);
-        cpuNote.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
-        hw.addView(cpuNote);
         col.addView(hw);
 
+        // Display
         col.addView(Ui.heading(this, getString(R.string.settings_section_display)));
         LinearLayout scr = Ui.card(this);
-        TextView scrNote = Ui.text(this, "", 13, Ui.DIM);
-        Runnable describe = () -> {
+        final TextView[] resValueRef = new TextView[1];
+        final Switch[] adaptiveRef = new Switch[1];
+        Runnable updateResLabel = () -> {
             int[] s = Machines.screenSize(this, mac.screen, mac.adaptiveDisplay);
-            StringBuilder sb = new StringBuilder();
-            sb.append(getString(R.string.settings_display_note_base, s[0], s[1], s[2] > 0 ? " (HiDPI)" : ""));
-            sb.append(getString(mac.adaptiveDisplay && mac.screen != Machines.SCREEN_WIDE
-                ? R.string.settings_display_note_adaptive : R.string.settings_display_note_next_boot));
-            if (mac.screen == Machines.SCREEN_SHARP) sb.append(getString(R.string.settings_display_note_sharp));
-            if (mac.screen == Machines.SCREEN_STANDARD) sb.append(getString(R.string.settings_display_note_standard));
-            scrNote.setText(sb.toString());
+            if (resValueRef[0] != null) {
+                resValueRef[0].setText(s[0] + " × " + s[1] + (s[2] > 0 ? " · HiDPI" : ""));
+            }
+            if (adaptiveRef[0] != null) {
+                View rowBox = (View) adaptiveRef[0].getParent();
+                setRowEnabled(rowBox, mac.screen != Machines.SCREEN_WIDE);
+            }
         };
-        Ui.choiceRow(scr, getString(R.string.settings_resolution),
+        resValueRef[0] = Ui.choiceRow(scr, getString(R.string.settings_resolution), "",
             new String[] {getString(R.string.settings_res_standard), getString(R.string.settings_res_sharp), getString(R.string.settings_res_wide)},
             mac.screen, v -> {
                 mac.screen = v;
                 save();
-                describe.run();
+                updateResLabel.run();
             });
-        Switch adaptive = Ui.toggleRow(scr, getString(R.string.settings_adaptive_title),
-            getString(R.string.settings_adaptive_note), mac.adaptiveDisplay);
+        Switch adaptive = Ui.toggleRow(scr, getString(R.string.settings_adaptive_title), null, mac.adaptiveDisplay);
+        adaptiveRef[0] = adaptive;
         adaptive.setOnCheckedChangeListener((b, on) -> {
             mac.adaptiveDisplay = on;
             save();
-            describe.run();
+            updateResLabel.run();
         });
         col.addView(scr);
-        describe.run();
-        scrNote.setPadding(Ui.dp(this, 6), Ui.dp(this, 7), Ui.dp(this, 6), 0);
-        col.addView(scrNote);
+        updateResLabel.run();
 
-        // GPU Driver section
+        // GPU Driver
         col.addView(Ui.heading(this, getString(R.string.settings_section_gpu)));
-        LinearLayout gpuCard = Ui.card(this);
-        LinearLayout gpuRow = Ui.row(this, getString(R.string.settings_gpu_driver), currentDriverLabel() + "  ›", Ui.TEXT, v ->
-            startActivity(new Intent(this, GpuDriversActivity.class).putExtra("dir", mac.dir.getAbsolutePath())));
-        gpuDriverValue = (TextView) gpuRow.getChildAt(1);
-        Ui.addRow(gpuCard, gpuRow);
-        col.addView(gpuCard);
-        GpuDrivers.GpuInfo info = GpuDrivers.detectGpu();
-        note(col, getString(R.string.settings_gpu_detected, info.deviceName, info.apiVersion) + "\n"
-            + getString(R.string.settings_gpu_note));
+        LinearLayout gpuSec = Ui.card(this);
+        LinearLayout gpuRow = Ui.iconRow(this, R.drawable.ic_gpu, getString(R.string.settings_gpu_driver),
+            currentDriverLabel(), Ui.TEXT, true, v ->
+                startActivity(new Intent(this, GpuDriversActivity.class).putExtra("dir", mac.dir.getAbsolutePath())));
+        gpuDriverValue = gpuRow.findViewWithTag("row_value");
+        Ui.addRow(gpuSec, gpuRow);
+        col.addView(gpuSec);
+        gpuHardwareLine = Ui.tnum(Ui.text(this, getString(R.string.gpu_subtitle_unknown), 12, Ui.FAINT));
+        gpuHardwareLine.setPadding(0, Ui.dp(this, 2), 0, 0);
+        col.addView(gpuHardwareLine);
+        new Thread(() -> {
+            GpuDrivers.GpuInfo info = GpuDrivers.detectGpu();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || gpuHardwareLine == null) return;
+                gpuHardwareLine.setText(info.deviceName + " · Vulkan " + info.apiVersion);
+            });
+        }, "hamachi-gpu-detect").start();
 
+        // Touch & Pointer
         col.addView(Ui.heading(this, getString(R.string.settings_section_input)));
         LinearLayout input = Ui.card(this);
+        int touchIdx = mac.touch == Machines.TOUCH_NATIVE ? 1 : mac.touch == Machines.TOUCH_TRACKPAD ? 2 : 0;
+        final LinearLayout[] trackpadRowRef = new LinearLayout[1];
+        final View[] reverseRowRef = new View[1];
+        Runnable updateInputEnabled = () -> {
+            if (trackpadRowRef[0] != null) setRowEnabled(trackpadRowRef[0], mac.touch == Machines.TOUCH_TRACKPAD);
+            if (reverseRowRef[0] != null) setRowEnabled(reverseRowRef[0], mac.touch != Machines.TOUCH_NATIVE);
+        };
         Ui.choiceRow(input, getString(R.string.settings_touch_mode),
-            new String[] {getString(R.string.touch_direct), getString(R.string.touch_trackpad)}, mac.touch, v -> {
-                mac.touch = v;
+            new String[] {getString(R.string.touch_direct), getString(R.string.touch_native), getString(R.string.touch_trackpad)},
+            touchIdx, idx -> {
+                mac.touch = TOUCH_ORDER[Math.max(0, Math.min(TOUCH_ORDER.length - 1, idx))];
+                save();
+                updateInputEnabled.run();
+            });
+        trackpadRowRef[0] = Ui.sliderRow(input, getString(R.string.settings_trackpad_speed), 50, 250, 10, mac.trackpadPercent,
+            v -> v + "%", v -> {
+                mac.trackpadPercent = v;
                 save();
             });
-        Ui.sliderRow(input, getString(R.string.settings_trackpad_speed), 50, 250, 10, mac.trackpadPercent, v -> v + "%", v -> {
-            mac.trackpadPercent = v;
-            save();
-        });
-        Switch reverse = Ui.toggleRow(input, getString(R.string.settings_reverse_scroll),
-            getString(R.string.settings_reverse_scroll_note), mac.reverseScroll);
+        Switch reverse = Ui.toggleRow(input, getString(R.string.settings_reverse_scroll), null, mac.reverseScroll);
+        reverseRowRef[0] = (View) reverse.getParent();
         reverse.setOnCheckedChangeListener((b, on) -> {
             mac.reverseScroll = on;
             save();
         });
+        Ui.sliderRow(input, getString(R.string.settings_pointer_size), 1, 4, 1, mac.cursorScale,
+            v -> getString(v == 1 ? R.string.settings_pointer_value_native : R.string.settings_pointer_value, v), v -> {
+                mac.cursorScale = v;
+                save();
+            });
+        TextView pointerNote = Ui.text(this, getString(R.string.settings_pointer_note), 12.5f, Ui.FAINT);
+        pointerNote.setPadding(0, 0, 0, Ui.dp(this, 12));
+        input.addView(pointerNote);
+        updateInputEnabled.run();
         col.addView(input);
-        note(col, getString(R.string.settings_input_note));
 
+        // Startup
         col.addView(Ui.heading(this, getString(R.string.settings_section_startup)));
         LinearLayout other = Ui.card(this);
-        Switch verbose = Ui.toggleRow(other, getString(R.string.settings_verbose_boot),
-            getString(R.string.settings_verbose_boot_note), mac.verboseBoot);
+        Switch verbose = Ui.toggleRow(other, getString(R.string.settings_verbose_boot), null, mac.verboseBoot);
         verbose.setOnCheckedChangeListener((b, on) -> {
             mac.verboseBoot = on;
             save();
         });
+        Ui.addRow(other, Ui.iconRow(this, R.drawable.ic_share, getString(R.string.logs_share), null, Ui.TEXT, true,
+            v -> LogShare.share(this, "hayate-err.log", "hayate-serial.log", "install.log")));
         col.addView(other);
 
+        // Storage
         col.addView(Ui.heading(this, getString(R.string.settings_section_storage)));
         LinearLayout storage = Ui.card(this);
         LinearLayout st = new LinearLayout(this);
         st.setOrientation(LinearLayout.VERTICAL);
-        st.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        st.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
         long used = mac.bytesUsed(), size = mac.diskBytes();
-        st.addView(Ui.text(this, getString(R.string.settings_storage_usage, Ui.bytes(used), Ui.bytes(size)), 16, Ui.TEXT));
+        TextView usage = Ui.tnum(Ui.text(this, getString(R.string.settings_storage_usage, Ui.bytes(used), Ui.bytes(size)), 14.5f, Ui.TEXT));
+        usage.setTypeface(Ui.medium());
+        st.addView(usage);
+        Ui.spacer(st, 8);
         ProgressBar bar = Ui.bar(this);
         bar.setProgress(size > 0 ? (int) Math.min(1000, used * 1000 / size) : 0);
         st.addView(bar);
-        st.addView(Ui.text(this, mac.dir.getAbsolutePath(), 12, Ui.FAINT));
+        TextView path = Ui.text(this, mac.dir.getAbsolutePath(), 11.5f, Ui.FAINT);
+        path.setTypeface(Typeface.MONOSPACE);
+        path.setPadding(0, Ui.dp(this, 8), 0, 0);
+        st.addView(path);
         Ui.addRow(storage, st);
         col.addView(storage);
+
+        // Manage / Delete Mac
+        col.addView(Ui.heading(this, getString(R.string.settings_section_danger)));
+        LinearLayout manageSec = Ui.card(this);
+        LinearLayout deleteRow = Ui.iconRow(this, R.drawable.ic_trash, getString(R.string.settings_delete_mac),
+            null, running ? Ui.FAINT : Ui.BAD, false, running ? null : v -> confirmDelete(used));
+        if (running) deleteRow.setAlpha(0.45f);
+        Ui.addRow(manageSec, deleteRow);
+        col.addView(manageSec);
+    }
+
+    private void confirmDelete(long usedBytes) {
+        Ui.dialog(this,
+            getString(R.string.dialog_delete_mac_title, mac.name),
+            getString(R.string.dialog_delete_mac_message, Ui.bytes(usedBytes)),
+            getString(R.string.dialog_delete), Ui.BAD, () -> {
+                Machines.forget(this, mac.dir);
+                finish();
+            },
+            getString(R.string.dialog_cancel));
+    }
+
+    private static void setRowEnabled(View v, boolean enabled) {
+        v.setAlpha(enabled ? 1f : 0.38f);
+        setTreeEnabled(v, enabled);
+    }
+
+    private static void setTreeEnabled(View v, boolean enabled) {
+        v.setEnabled(enabled);
+        if (v instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) v;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                setTreeEnabled(vg.getChildAt(i), enabled);
+            }
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        Ui.styleWindow(this, Ui.PAGE);
         if (mac != null) {
             mac = Machines.load(this, mac.dir);
-            if (gpuDriverValue != null) gpuDriverValue.setText(currentDriverLabel() + "  ›");
+            if (gpuDriverValue != null) gpuDriverValue.setText(currentDriverLabel());
         }
     }
 
@@ -174,12 +260,6 @@ public final class MacSettingsActivity extends Activity {
             if (d != null) return d.displayTitle();
         }
         return getString(R.string.settings_gpu_system_default);
-    }
-
-    private void note(LinearLayout col, String s) {
-        TextView t = Ui.text(this, s, 13, Ui.DIM);
-        t.setPadding(Ui.dp(this, 6), Ui.dp(this, 7), Ui.dp(this, 6), 0);
-        col.addView(t);
     }
 
     private void save() {

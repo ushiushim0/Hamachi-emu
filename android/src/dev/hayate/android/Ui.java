@@ -1,16 +1,38 @@
 package dev.hayate.android;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Insets;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.style.ImageSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -19,12 +41,38 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 /**
- * The app's look, in one place (as the iOS app's Theme.swift): a dark page, rounded cards of rows,
- * small grey headings above them, one accent colour. Screens build their views with these.
+ * Hamachi's visual design system: flat, sharp-edged neutral graphite surfaces, 1px hairline
+ * dividers, zero rounded card boxes or capsule borders, tabular numerals, and dark-safe dialogs
+ * across Android Dark and Light modes.
  */
 final class Ui {
-    static final int PAGE = 0xff0e0f11, CARD = 0xff1b1c20, CARD_PRESSED = 0xff26282d, HAIRLINE = 0xff2c2e33,
-        TEXT = 0xfff2f2f4, DIM = 0xff9a9ca3, FAINT = 0xff6c6f76, ACCENT = 0xff4c8dff, GOOD = 0xff3ecf6e, BAD = 0xffff6b6b;
+    static final int PAGE = 0xff09090b;
+    static final int SURFACE = 0xff151519;
+    static final int CARD = 0x00000000;
+    static final int CARD_ALT = 0xff1b1b21;
+    static final int CARD_PRESSED = 0xff24242c;
+    static final int BORDER = 0xff26262e;
+    static final int HAIRLINE = 0xff1e1e24;
+
+    static final int TEXT = 0xfff4f4f6;
+    static final int DIM = 0xff8b8b96;
+    static final int FAINT = 0xff595963;
+
+    static final int PRIMARY_BG = 0xfff4f4f6;
+    static final int PRIMARY_FG = 0xff09090b;
+
+    static final int ACCENT = 0xff3b82f6;
+    static final int GOOD = 0xff30d158;
+    static final int WARN = 0xffffb340;
+    static final int BAD = 0xffff453a;
+    static final int BAD_SOFT = 0xff261214;
+
+    static final int RIPPLE_LIGHT = 0x22ffffff;
+    static final int RIPPLE_DARK = 0x22000000;
+
+    static final int ZONE_GREEN = GOOD, ZONE_YELLOW = WARN, ZONE_RED = BAD;
+
+    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     private Ui() {}
 
@@ -32,51 +80,215 @@ final class Ui {
         return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    static GradientDrawable round(int color, float radiusDp, Context c) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(c, radiusDp));
-        return g;
+    static Typeface medium() {
+        return MEDIUM;
     }
 
-    /** A screen: a scrolling column on the page colour, at most 720 dp wide, with a title. */
+    /**
+     * Enforces dark system bars with light (white) system icons regardless of Android's current
+     * Dark/Light theme mode.
+     */
+    static void styleWindow(Activity a, int barColor) {
+        Window w = a.getWindow();
+        w.setStatusBarColor(barColor);
+        w.setNavigationBarColor(barColor);
+        w.getDecorView();
+        WindowInsetsController c = w.getInsetsController();
+        if (c != null) {
+            c.setSystemBarsAppearance(0,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        }
+    }
+
+    static Drawable flat(int color) {
+        return new ColorDrawable(color);
+    }
+
+    static Drawable rippleFlat(int fill, int rippleColor) {
+        Drawable content = fill != 0 ? new ColorDrawable(fill) : null;
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, new ColorDrawable(0xffffffff));
+    }
+
+    static Drawable bottomAccent(Context c, int bg, int accentColor, int thicknessDp) {
+        LayerDrawable ld = new LayerDrawable(new Drawable[] {
+            new ColorDrawable(accentColor),
+            new ColorDrawable(bg)
+        });
+        ld.setLayerInset(1, 0, 0, 0, Math.max(1, dp(c, thicknessDp)));
+        return ld;
+    }
+
+    static Drawable bottomHairline(int bg, int lineColor) {
+        LayerDrawable ld = new LayerDrawable(new Drawable[] {
+            new ColorDrawable(lineColor),
+            new ColorDrawable(bg)
+        });
+        ld.setLayerInset(1, 0, 0, 0, 1);
+        return ld;
+    }
+
+    static Drawable topHairline(int bg, int lineColor) {
+        LayerDrawable ld = new LayerDrawable(new Drawable[] {
+            new ColorDrawable(lineColor),
+            new ColorDrawable(bg)
+        });
+        ld.setLayerInset(1, 0, 1, 0, 0);
+        return ld;
+    }
+
+    static Drawable pressable(Context c) {
+        return rippleFlat(0, RIPPLE_LIGHT);
+    }
+
+    static View divider(Context c) {
+        View line = new View(c);
+        line.setBackgroundColor(HAIRLINE);
+        line.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        return line;
+    }
+
+    static ImageView icon(Context c, int resId, int sizeDp, int tint) {
+        ImageView iv = new ImageView(c);
+        iv.setImageResource(resId);
+        if (tint != 0) iv.setColorFilter(tint);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int px = dp(c, sizeDp);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(px, px));
+        return iv;
+    }
+
+    /** Crisp inline status text — no capsule, no box border, no bubble dot. */
+    static TextView statusTag(Context c, String label, int color) {
+        TextView t = text(c, label, 12, color);
+        t.setTypeface(MEDIUM);
+        return t;
+    }
+
+    static TextView tnum(TextView tv) {
+        tv.setFontFeatureSettings("tnum");
+        return tv;
+    }
+
+    /** A screen: optional flat top bar with 1px bottom hairline + centered 720dp scrolling column. */
     static final class Page {
         final ScrollView scroll;
         final LinearLayout column;
+        final TextView titleView;
+        final TextView subtitleView;
 
         Page(Activity a, String title, String subtitle) {
+            this(a, title, subtitle, false);
+        }
+
+        Page(Activity a, String title, String subtitle, boolean showBack) {
+            styleWindow(a, PAGE);
+            LinearLayout root = new LinearLayout(a);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(PAGE);
+
+            TextView tvTitle = null;
+            TextView tvSub = null;
+
+            if (showBack) {
+                FrameLayout barCenter = new FrameLayout(a);
+                barCenter.setBackground(bottomHairline(PAGE, HAIRLINE));
+
+                LinearLayout bar = new LinearLayout(a);
+                bar.setOrientation(LinearLayout.HORIZONTAL);
+                bar.setGravity(Gravity.CENTER_VERTICAL);
+                bar.setMinimumHeight(dp(a, 54));
+                bar.setPadding(dp(a, 10), dp(a, 8), dp(a, 20), dp(a, 8));
+
+                FrameLayout backBtn = new FrameLayout(a);
+                backBtn.setBackground(pressable(a));
+                backBtn.setContentDescription(a.getString(R.string.nav_back));
+                backBtn.addView(icon(a, R.drawable.ic_back, 20, TEXT),
+                    new FrameLayout.LayoutParams(dp(a, 20), dp(a, 20), Gravity.CENTER));
+                backBtn.setOnClickListener(v -> a.onBackPressed());
+                bar.addView(backBtn, new LinearLayout.LayoutParams(dp(a, 40), dp(a, 40)));
+
+                LinearLayout titleWrap = new LinearLayout(a);
+                titleWrap.setOrientation(LinearLayout.VERTICAL);
+                titleWrap.setPadding(dp(a, 6), 0, 0, 0);
+                if (title != null) {
+                    tvTitle = text(a, title, 18, TEXT);
+                    tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+                    tvTitle.setLetterSpacing(-0.015f);
+                    tvTitle.setSingleLine(true);
+                    tvTitle.setEllipsize(TextUtils.TruncateAt.END);
+                    titleWrap.addView(tvTitle);
+                }
+                if (subtitle != null) {
+                    tvSub = text(a, subtitle, 12, DIM);
+                    tvSub.setSingleLine(true);
+                    tvSub.setEllipsize(TextUtils.TruncateAt.END);
+                    titleWrap.addView(tvSub);
+                }
+                bar.addView(titleWrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+                barCenter.addView(bar, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+                barCenter.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                    int max = dp(a, 720), w = r - l;
+                    int side = Math.max(dp(a, 20), (w - max) / 2);
+                    int left = Math.max(dp(a, 10), side - dp(a, 10));
+                    if (bar.getPaddingLeft() != left || bar.getPaddingRight() != side) {
+                        bar.setPadding(left, bar.getPaddingTop(), side, bar.getPaddingBottom());
+                    }
+                });
+                root.addView(barCenter);
+            }
+
             scroll = new ScrollView(a);
             scroll.setBackgroundColor(PAGE);
             scroll.setFillViewport(true);
+            scroll.setClipToPadding(false);
+
             FrameLayout center = new FrameLayout(a);
             column = new LinearLayout(a);
             column.setOrientation(LinearLayout.VERTICAL);
-            column.setPadding(dp(a, 20), dp(a, 28), dp(a, 20), dp(a, 32));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_HORIZONTAL);
+            column.setPadding(dp(a, 20), dp(a, showBack ? 8 : 24), dp(a, 20), dp(a, 36));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
             center.addView(column, lp);
             center.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
                 int max = dp(a, 720), w = r - l;
                 int side = Math.max(dp(a, 20), (w - max) / 2);
-                if (column.getPaddingLeft() != side) column.setPadding(side, column.getPaddingTop(), side, column.getPaddingBottom());
+                if (column.getPaddingLeft() != side) {
+                    column.setPadding(side, column.getPaddingTop(), side, column.getPaddingBottom());
+                }
             });
             scroll.addView(center);
-            scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-                android.graphics.Insets s = insets.getInsets(WindowInsets.Type.systemBars());
-                v.setPadding(0, s.top, 0, s.bottom);
+            root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets s = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                int bottom = Math.max(s.bottom, ime.bottom);
+                v.setPadding(s.left, s.top, s.right, 0);
+                scroll.setPadding(0, 0, 0, bottom);
                 return insets;
             });
-            if (title != null) {
-                TextView t = text(a, title, 30, TEXT);
-                t.setTypeface(Typeface.DEFAULT_BOLD);
-                column.addView(t);
+
+            if (!showBack) {
+                if (title != null) {
+                    tvTitle = text(a, title, 26, TEXT);
+                    tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+                    tvTitle.setLetterSpacing(-0.02f);
+                    column.addView(tvTitle);
+                }
+                if (subtitle != null) {
+                    tvSub = text(a, subtitle, 13, DIM);
+                    tvSub.setPadding(0, dp(a, 2), 0, 0);
+                    column.addView(tvSub);
+                }
             }
-            if (subtitle != null) {
-                TextView s = text(a, subtitle, 15, DIM);
-                s.setPadding(0, dp(a, 2), 0, 0);
-                column.addView(s);
-            }
-            a.setContentView(scroll);
+
+            titleView = tvTitle;
+            subtitleView = tvSub;
+            a.setContentView(root);
+            styleWindow(a, PAGE);
         }
     }
 
@@ -85,46 +297,69 @@ final class Ui {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
+        t.setLineSpacing(0, 1.15f);
         return t;
     }
 
-    /** A small grey heading above a card. */
+    /** Flush-left section label with a 1px bottom hairline. */
     static TextView heading(Context c, String s) {
-        TextView t = text(c, s.toUpperCase(), 12, DIM);
-        t.setLetterSpacing(0.06f);
-        t.setPadding(dp(c, 6), dp(c, 22), 0, dp(c, 7));
+        TextView t = text(c, s.toUpperCase(java.util.Locale.getDefault()), 11.5f, FAINT);
+        t.setTypeface(MEDIUM);
+        t.setLetterSpacing(0.08f);
+        t.setPadding(0, dp(c, 24), 0, dp(c, 8));
+        t.setBackground(bottomHairline(PAGE, HAIRLINE));
         return t;
     }
 
-    /** A rounded card that holds rows, with hairlines between them. */
+    /** Flat borderless section container — rows separated by 1px horizontal hairlines. */
     static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round(CARD, 16, c));
-        l.setClipToOutline(true);
         return l;
     }
 
-    static void addRow(LinearLayout card, View row) {
-        if (card.getChildCount() > 0) {
-            View line = new View(card.getContext());
-            line.setBackgroundColor(HAIRLINE);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            p.leftMargin = dp(card.getContext(), 16);
-            card.addView(line, p);
+    static void addRow(LinearLayout section, View row) {
+        if (section.getChildCount() > 0) {
+            section.addView(divider(section.getContext()));
         }
-        card.addView(row);
+        section.addView(row);
     }
 
-    /** A row: a title on the left, a value (or nothing) on the right; tappable when click is given. */
     static LinearLayout row(Context c, String title, String value, int titleColor, View.OnClickListener click) {
+        return iconRow(c, 0, title, value, titleColor, false, click);
+    }
+
+    static LinearLayout iconRow(Context c, int iconRes, String title, String value, int titleColor, boolean chevron,
+                                View.OnClickListener click) {
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
-        r.setMinimumHeight(dp(c, 50));
-        TextView t = text(c, title, 16, titleColor);
+        r.setPadding(0, dp(c, 14), 0, dp(c, 14));
+        r.setMinimumHeight(dp(c, 48));
+        if (iconRes != 0) {
+            ImageView iv = icon(c, iconRes, 18, titleColor);
+            LinearLayout.LayoutParams ip = (LinearLayout.LayoutParams) iv.getLayoutParams();
+            ip.rightMargin = dp(c, 12);
+            r.addView(iv, ip);
+        }
+        TextView t = text(c, title, 15, titleColor);
+        t.setTypeface(MEDIUM);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (value != null) r.addView(text(c, value, 15, DIM));
+        if (value != null) {
+            TextView val = text(c, value, 14, DIM);
+            val.setTag("row_value");
+            val.setMaxLines(1);
+            val.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            vp.leftMargin = dp(c, 10);
+            r.addView(val, vp);
+        }
+        if (chevron) {
+            ImageView chev = icon(c, R.drawable.ic_chevron_right, 16, FAINT);
+            LinearLayout.LayoutParams cp = (LinearLayout.LayoutParams) chev.getLayoutParams();
+            cp.leftMargin = dp(c, 6);
+            r.addView(chev, cp);
+        }
         if (click != null) {
             r.setOnClickListener(click);
             r.setBackground(pressable(c));
@@ -132,33 +367,88 @@ final class Ui {
         return r;
     }
 
-    static android.graphics.drawable.Drawable pressable(Context c) {
-        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
-        s.addState(new int[] {android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(CARD_PRESSED));
-        s.addState(new int[] {}, new android.graphics.drawable.ColorDrawable(0));
-        return s;
+    static void styleSwitch(Switch s, Context c) {
+        GradientDrawable trackOn = new GradientDrawable();
+        trackOn.setColor(PRIMARY_BG);
+        trackOn.setSize(dp(c, 40), dp(c, 20));
+
+        GradientDrawable trackOff = new GradientDrawable();
+        trackOff.setColor(0xff26262f);
+        trackOff.setSize(dp(c, 40), dp(c, 20));
+
+        StateListDrawable track = new StateListDrawable();
+        track.addState(new int[] {android.R.attr.state_checked}, trackOn);
+        track.addState(new int[] {}, trackOff);
+
+        GradientDrawable thumbOnCore = new GradientDrawable();
+        thumbOnCore.setColor(PRIMARY_FG);
+        thumbOnCore.setSize(dp(c, 12), dp(c, 12));
+
+        GradientDrawable thumbOffCore = new GradientDrawable();
+        thumbOffCore.setColor(0xff8e8e9a);
+        thumbOffCore.setSize(dp(c, 12), dp(c, 12));
+
+        int ins = dp(c, 4);
+        StateListDrawable thumb = new StateListDrawable();
+        thumb.addState(new int[] {android.R.attr.state_checked}, new InsetDrawable(thumbOnCore, ins));
+        thumb.addState(new int[] {}, new InsetDrawable(thumbOffCore, ins));
+
+        s.setTrackDrawable(track);
+        s.setThumbDrawable(thumb);
+        s.setSwitchMinWidth(dp(c, 40));
     }
 
-    /** A row with a switch. */
-    static Switch toggleRow(LinearLayout card, String title, String note, boolean on) {
-        Context c = card.getContext();
+    /** A flat toggle row (optional concise note). */
+    static Switch toggleRow(LinearLayout section, String title, String note, boolean on) {
+        Context c = section.getContext();
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(c, 16), dp(c, 10), dp(c, 12), dp(c, 10));
+        box.setPadding(0, dp(c, 12), 0, dp(c, 12));
         Switch s = new Switch(c);
         s.setText(title);
-        s.setTextSize(16);
+        s.setTextSize(15);
+        s.setTypeface(MEDIUM);
         s.setTextColor(TEXT);
         s.setChecked(on);
         s.setMinHeight(dp(c, 32));
-        box.addView(s);
-        if (note != null) {
-            TextView n = text(c, note, 13, DIM);
-            n.setPadding(0, dp(c, 2), dp(c, 48), 0);
+        styleSwitch(s, c);
+        box.addView(s, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (note != null && !note.isEmpty()) {
+            TextView n = text(c, note, 12.5f, DIM);
+            n.setPadding(0, dp(c, 3), dp(c, 48), 0);
             box.addView(n);
         }
-        addRow(card, box);
+        addRow(section, box);
         return s;
+    }
+
+    static void styleSeekBar(SeekBar bar, Context c, int accentColor) {
+        int h = dp(c, 3);
+        ColorDrawable bg = new ColorDrawable(0xff25252e);
+        ColorDrawable prog = new ColorDrawable(accentColor);
+        ClipDrawable clip = new ClipDrawable(prog, Gravity.START, ClipDrawable.HORIZONTAL);
+        LayerDrawable ld = new LayerDrawable(new Drawable[] {bg, clip});
+        ld.setId(0, android.R.id.background);
+        ld.setId(1, android.R.id.progress);
+        ld.setLayerHeight(0, h);
+        ld.setLayerGravity(0, Gravity.CENTER_VERTICAL);
+        ld.setLayerHeight(1, h);
+        ld.setLayerGravity(1, Gravity.CENTER_VERTICAL);
+        bar.setProgressDrawable(ld);
+        bar.setThumb(makeThumb(c, accentColor));
+        bar.setThumbOffset(dp(c, 5));
+        bar.setSplitTrack(false);
+        bar.setPadding(dp(c, 5), dp(c, 10), dp(c, 5), dp(c, 8));
+    }
+
+    /** Crisp sharp vertical rectangular fader thumb. */
+    private static Drawable makeThumb(Context c, int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(color);
+        d.setSize(dp(c, 10), dp(c, 18));
+        return d;
     }
 
     interface IntText {
@@ -169,25 +459,33 @@ final class Ui {
         void take(int v);
     }
 
-    /** A row with a title, its value, and a slider of steps between min and max. */
-    static void sliderRow(LinearLayout card, String title, int min, int max, int step, int value, IntText show, IntSink sink) {
-        Context c = card.getContext();
+    /** A flat slider row with tabular readout. */
+    static LinearLayout sliderRow(LinearLayout section, String title, int min, int max, int step, int value,
+                                  IntText show, IntSink sink) {
+        Context c = section.getContext();
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 6));
+        box.setPadding(0, dp(c, 13), 0, dp(c, 8));
         LinearLayout head = new LinearLayout(c);
-        head.addView(text(c, title, 16, TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView v = text(c, show.of(value), 16, TEXT);
-        v.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ttl = text(c, title, 15, TEXT);
+        ttl.setTypeface(MEDIUM);
+        head.addView(ttl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView v = tnum(text(c, show.of(value), 14, TEXT));
+        v.setTypeface(MEDIUM);
         head.addView(v);
         box.addView(head);
+
         SeekBar bar = new SeekBar(c);
+        styleSeekBar(bar, c, PRIMARY_BG);
         int steps = Math.max(0, (max - min) / step);
-        bar.setMax(steps);
-        bar.setProgress(Math.max(0, Math.min(steps, (value - min) / step)));
+        bar.setMax(Math.max(1, steps));
+        bar.setEnabled(steps > 0);
+        bar.setProgress(steps > 0 ? Math.max(0, Math.min(steps, (value - min) / step)) : 0);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar s, int p, boolean user) {
+                if (steps <= 0) return;
                 int x = min + p * step;
                 v.setText(show.of(x));
                 sink.take(x);
@@ -200,10 +498,9 @@ final class Ui {
             public void onStopTrackingTouch(SeekBar s) {}
         });
         box.addView(bar);
-        addRow(card, box);
+        addRow(section, box);
+        return box;
     }
-
-    static final int ZONE_GREEN = 0xff3ecf6e, ZONE_YELLOW = 0xfff2c744, ZONE_RED = 0xffff6b6b;
 
     static int zoneColor(int zone) {
         return zone == Machines.ZONE_SAFE ? ZONE_GREEN : zone == Machines.ZONE_CAUTION ? ZONE_YELLOW : ZONE_RED;
@@ -214,41 +511,63 @@ final class Ui {
     }
 
     /**
-     * The Mac's memory: a slider whose track shows this phone's safe (green), caution (yellow) and
-     * not-recommended (red) ranges, the thumb and value in the colour of where they are, and a line
-     * saying what that range means.
+     * Minimal zone-coloured memory slider: crisp 3-zone flat track and value coloured by zone
+     * ("4 GB / 12 GB"), with no wordy legend or explanatory paragraphs.
      */
-    static void memoryRow(LinearLayout card, String title, int value, IntSink sink) {
-        Context c = card.getContext();
+    static void memoryRow(LinearLayout section, String title, int value, IntSink sink) {
+        Context c = section.getContext();
         final int min = 2048, max = Machines.maxRamMb(c), step = 512;
         final int safe = Machines.safeRamMb(c), caution = Machines.cautionRamMb(c);
+        final int nominalGb = Machines.nominalRamGb(c);
+        final int steps = Math.max(0, (max - min) / step);
+
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
+        box.setPadding(0, dp(c, 13), 0, dp(c, 10));
+
         LinearLayout head = new LinearLayout(c);
-        head.addView(text(c, title, 16, TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView v = text(c, gb(value), 16, TEXT);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ttl = text(c, title, 15, TEXT);
+        ttl.setTypeface(MEDIUM);
+        head.addView(ttl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView v = tnum(text(c, gb(value), 14, TEXT));
         v.setTypeface(Typeface.DEFAULT_BOLD);
         head.addView(v);
+        TextView cap = tnum(text(c, " / " + nominalGb + " GB", 12.5f, FAINT));
+        head.addView(cap);
         box.addView(head);
+
+        if (steps == 0) {
+            v.setText(gb(min));
+            v.setTextColor(ZONE_GREEN);
+            addRow(section, box);
+            return;
+        }
+
         SeekBar bar = new SeekBar(c);
-        int steps = Math.max(1, (max - min) / step);
         float span = Math.max(1, max - min);
-        float fSafe = Math.max(0, (safe - min) / span), fCaution = Math.max(0, (caution - min) / span);
-        bar.setProgressDrawable(new android.graphics.drawable.Drawable() {
-            final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        float fSafe = Math.max(0f, Math.min(1f, (safe - min) / span));
+        float fCaution = Math.max(fSafe, Math.min(1f, (caution - min) / span));
+        bar.setProgressDrawable(new Drawable() {
+            final Paint p = new Paint();
 
             @Override
-            public void draw(android.graphics.Canvas cv) {
-                android.graphics.Rect b = getBounds();
-                float h = dp(c, 6), y = b.centerY() - h / 2, w = b.width(), x0 = b.left, r = h / 2;
+            public void draw(Canvas cv) {
+                Rect b = getBounds();
+                float h = dp(c, 3), y = b.centerY() - h / 2, w = b.width(), x0 = b.left;
+                float gap = dp(c, 2);
                 float[] ends = {fSafe, fCaution, 1f};
                 int[] cols = {ZONE_GREEN, ZONE_YELLOW, ZONE_RED};
                 float from = 0;
                 for (int i = 0; i < 3; i++) {
                     if (ends[i] <= from) continue;
-                    p.setColor(cols[i] & 0x00ffffff | 0xb0000000);
-                    cv.drawRoundRect(x0 + from * w, y, x0 + ends[i] * w, y + h, r, r, p);
+                    float l = x0 + from * w + (from > 0 ? gap * 0.5f : 0f);
+                    float r = x0 + ends[i] * w - (ends[i] < 1f ? gap * 0.5f : 0f);
+                    if (r > l) {
+                        p.setColor((cols[i] & 0x00ffffff) | 0xb0000000);
+                        cv.drawRect(l, y, r, y + h, p);
+                    }
                     from = ends[i];
                 }
             }
@@ -257,30 +576,25 @@ final class Ui {
             public void setAlpha(int a) {}
 
             @Override
-            public void setColorFilter(android.graphics.ColorFilter f) {}
+            public void setColorFilter(ColorFilter f) {}
 
             @Override
             public int getOpacity() {
-                return android.graphics.PixelFormat.TRANSLUCENT;
+                return PixelFormat.TRANSLUCENT;
             }
         });
+        bar.setThumbOffset(dp(c, 5));
+        bar.setSplitTrack(false);
+        bar.setPadding(dp(c, 5), dp(c, 10), dp(c, 5), dp(c, 8));
         bar.setMax(steps);
         bar.setProgress(Math.max(0, Math.min(steps, (value - min) / step)));
-        TextView note = text(c, "", 13, DIM);
-        note.setPadding(0, dp(c, 2), 0, 0);
-        TextView legend = text(c, c.getString(R.string.mem_legend, gb(safe), gb(caution), gb(max),
-            Math.round(Machines.deviceRamMb(c) / 1024f)), 12, FAINT);
-        legend.setPadding(0, dp(c, 4), 0, 0);
+
         Runnable paint = () -> {
             int x = min + bar.getProgress() * step;
-            int zone = Machines.ramZone(c, x);
-            int col = zoneColor(zone);
+            int col = zoneColor(Machines.ramZone(c, x));
             v.setText(gb(x));
             v.setTextColor(col);
-            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(col));
-            note.setTextColor(col);
-            note.setText(c.getString(zone == Machines.ZONE_SAFE ? R.string.mem_safe
-                : zone == Machines.ZONE_CAUTION ? R.string.mem_caution : R.string.mem_risky));
+            bar.setThumb(makeThumb(c, col));
         };
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -297,39 +611,69 @@ final class Ui {
         });
         paint.run();
         box.addView(bar);
-        box.addView(note);
-        box.addView(legend);
-        addRow(card, box);
+        addRow(section, box);
     }
 
-    /** One of a few choices, as segments. */
-    static void choiceRow(LinearLayout card, String title, String[] labels, int selected, IntSink sink) {
-        Context c = card.getContext();
+    /** Flat sharp segmented control row, optionally returning a header readout TextView. */
+    static TextView choiceRow(LinearLayout section, String title, String rightText, String[] labels, int selected, IntSink sink) {
+        Context c = section.getContext();
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 14));
-        box.addView(text(c, title, 16, TEXT));
+        box.setPadding(0, dp(c, 13), 0, dp(c, 14));
+
+        LinearLayout head = new LinearLayout(c);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ttl = text(c, title, 15, TEXT);
+        ttl.setTypeface(MEDIUM);
+        head.addView(ttl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView rightView = null;
+        if (rightText != null) {
+            rightView = tnum(text(c, rightText, 13, DIM));
+            head.addView(rightView);
+        }
+        box.addView(head);
+
         LinearLayout seg = new LinearLayout(c);
-        seg.setBackground(round(0xff111215, 10, c));
-        seg.setPadding(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        seg.setBackgroundColor(SURFACE);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sp.topMargin = dp(c, 10);
+
         TextView[] items = new TextView[labels.length];
+        Runnable[] paintSeg = new Runnable[1];
+        final int[] cur = {Math.max(0, Math.min(labels.length - 1, selected))};
+        paintSeg[0] = () -> {
+            for (int j = 0; j < items.length; j++) {
+                boolean on = j == cur[0];
+                items[j].setBackground(on ? flat(PRIMARY_BG) : pressable(c));
+                items[j].setTextColor(on ? PRIMARY_FG : DIM);
+                items[j].setTypeface(on ? MEDIUM : Typeface.DEFAULT);
+            }
+        };
         for (int i = 0; i < labels.length; i++) {
-            TextView t = text(c, labels[i], 14, TEXT);
+            TextView t = text(c, labels[i], 13, DIM);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(c, 8), 0, dp(c, 8));
+            t.setSingleLine(true);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setPadding(dp(c, 6), dp(c, 10), dp(c, 6), dp(c, 10));
             final int k = i;
             t.setOnClickListener(v -> {
-                for (int j = 0; j < items.length; j++) items[j].setBackground(j == k ? round(0xff3a3d44, 8, c) : null);
+                cur[0] = k;
+                paintSeg[0].run();
                 sink.take(k);
             });
-            if (i == selected) t.setBackground(round(0xff3a3d44, 8, c));
             items[i] = t;
             seg.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
+        paintSeg[0].run();
         box.addView(seg, sp);
-        addRow(card, box);
+        addRow(section, box);
+        return rightView;
+    }
+
+    static LinearLayout choiceRow(LinearLayout section, String title, String[] labels, int selected, IntSink sink) {
+        choiceRow(section, title, null, labels, selected, sink);
+        return section;
     }
 
     static EditText field(Context c, String value, String hint) {
@@ -340,38 +684,165 @@ final class Ui {
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         e.setTextColor(TEXT);
         e.setHintTextColor(FAINT);
-        e.setTextSize(16);
+        e.setTextSize(15);
+        e.setTypeface(MEDIUM);
         e.setBackground(null);
-        e.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
+        e.setPadding(0, dp(c, 14), 0, dp(c, 14));
         return e;
     }
 
-    /** A wide filled button. */
+    /** A full-width flat sharp action button. */
     static TextView button(Context c, String s, int color, View.OnClickListener click) {
-        TextView b = text(c, s, 16, 0xffffffff);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        return button(c, 0, s, color, click);
+    }
+
+    static TextView button(Context c, int iconRes, String s, int color, View.OnClickListener click) {
+        boolean lightBg = color == PRIMARY_BG;
+        int fg = lightBg ? PRIMARY_FG : 0xffffffff;
+        int rip = lightBg ? RIPPLE_DARK : RIPPLE_LIGHT;
+        TextView b = text(c, s, 14.5f, fg);
+        b.setTypeface(MEDIUM);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(c, 22), dp(c, 13), dp(c, 22), dp(c, 13));
-        b.setBackground(round(color, 14, c));
+        b.setPadding(dp(c, 20), dp(c, 13), dp(c, 20), dp(c, 13));
+        b.setBackground(rippleFlat(color, rip));
+        if (iconRes != 0) setCenteredIconText(c, b, iconRes, s, 17, fg);
         b.setOnClickListener(click);
         return b;
     }
 
-    /** A small tinted button (Start, Open, Settings on a card). */
+    static void setCenteredIconText(Context c, TextView tv, int iconRes, String label, int sizeDp, int tint) {
+        Drawable d = c.getDrawable(iconRes);
+        if (d == null) {
+            tv.setText(label);
+            return;
+        }
+        d = d.mutate();
+        d.setTint(tint);
+        int sz = dp(c, sizeDp);
+        d.setBounds(0, 0, sz, sz);
+        SpannableStringBuilder sb = new SpannableStringBuilder("   ");
+        sb.setSpan(new ImageSpan(d, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append(label);
+        tv.setText(sb);
+    }
+
+    /** A compact flat sharp action button (zero rounded corners, zero border). */
     static TextView pill(Context c, String s, boolean primary, View.OnClickListener click) {
-        TextView b = text(c, s, 15, primary ? 0xffffffff : ACCENT);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        return pill(c, 0, s, primary, click);
+    }
+
+    static TextView pill(Context c, int iconRes, String s, boolean primary, View.OnClickListener click) {
+        int fg = primary ? PRIMARY_FG : TEXT;
+        int bg = primary ? PRIMARY_BG : SURFACE;
+        int rip = primary ? RIPPLE_DARK : RIPPLE_LIGHT;
+        TextView b = text(c, s, 13.5f, fg);
+        b.setTypeface(MEDIUM);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(c, 20), dp(c, 9), dp(c, 20), dp(c, 9));
-        b.setBackground(round(primary ? ACCENT : 0xff25324a, 20, c));
+        b.setPadding(dp(c, iconRes != 0 ? 13 : 16), dp(c, 9), dp(c, 16), dp(c, 9));
+        b.setBackground(rippleFlat(bg, rip));
+        if (iconRes != 0) setLeadingIcon(c, b, iconRes, 15, fg, 7);
         b.setOnClickListener(click);
         return b;
     }
 
+    static void setLeadingIcon(Context c, TextView tv, int iconRes, int sizeDp, int tint, int padDp) {
+        Drawable d = c.getDrawable(iconRes);
+        if (d == null) return;
+        d = d.mutate();
+        d.setTint(tint);
+        int sz = dp(c, sizeDp);
+        d.setBounds(0, 0, sz, sz);
+        tv.setCompoundDrawablesRelative(d, null, null, null);
+        tv.setCompoundDrawablePadding(dp(c, padDp));
+    }
+
+    /** A razor-sharp 2dp flat progress bar. */
     static ProgressBar bar(Context c) {
         ProgressBar p = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         p.setMax(1000);
+        ColorDrawable bg = new ColorDrawable(0xff1e1e26);
+        ColorDrawable fill = new ColorDrawable(PRIMARY_BG);
+        ClipDrawable clip = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
+        LayerDrawable ld = new LayerDrawable(new Drawable[] {bg, clip});
+        ld.setId(0, android.R.id.background);
+        ld.setId(1, android.R.id.progress);
+        p.setProgressDrawable(ld);
+        p.setIndeterminateTintList(ColorStateList.valueOf(PRIMARY_BG));
+        int h = dp(c, 2);
+        p.setMinimumHeight(h);
+        p.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
         return p;
+    }
+
+    /**
+     * Bespoke dark-safe flat sharp dialog so alerts and confirmations never flash white in Light Mode.
+     */
+    static Dialog dialog(Activity a, String title, String message,
+                         String positiveLabel, int positiveColor, Runnable onPositive,
+                         String negativeLabel) {
+        Dialog d = new Dialog(a);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(0xff141418);
+        box.setPadding(dp(a, 22), dp(a, 20), dp(a, 22), dp(a, 18));
+
+        if (title != null && !title.isEmpty()) {
+            TextView t = text(a, title, 17, TEXT);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            box.addView(t);
+        }
+        if (message != null && !message.isEmpty()) {
+            TextView m = text(a, message, 14, DIM);
+            m.setPadding(0, title != null ? dp(a, 10) : 0, 0, 0);
+            box.addView(m);
+        }
+
+        LinearLayout actions = new LinearLayout(a);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        actions.setPadding(0, dp(a, 20), 0, 0);
+
+        if (negativeLabel != null && !negativeLabel.isEmpty()) {
+            TextView neg = text(a, negativeLabel, 14, DIM);
+            neg.setTypeface(MEDIUM);
+            neg.setPadding(dp(a, 14), dp(a, 10), dp(a, 14), dp(a, 10));
+            neg.setBackground(pressable(a));
+            neg.setOnClickListener(v -> d.dismiss());
+            actions.addView(neg);
+        }
+
+        if (positiveLabel != null && !positiveLabel.isEmpty()) {
+            int col = positiveColor == ACCENT || positiveColor == 0 ? PRIMARY_BG : positiveColor;
+            boolean lightBg = col == PRIMARY_BG;
+            TextView pos = text(a, positiveLabel, 14, lightBg ? PRIMARY_FG : 0xffffffff);
+            pos.setTypeface(MEDIUM);
+            pos.setPadding(dp(a, 16), dp(a, 10), dp(a, 16), dp(a, 10));
+            pos.setBackground(rippleFlat(col, lightBg ? RIPPLE_DARK : RIPPLE_LIGHT));
+            pos.setOnClickListener(v -> {
+                d.dismiss();
+                if (onPositive != null) onPositive.run();
+            });
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pp.leftMargin = dp(a, 8);
+            actions.addView(pos, pp);
+        }
+        box.addView(actions);
+
+        FrameLayout wrap = new FrameLayout(a);
+        int pad = dp(a, 24);
+        wrap.setPadding(pad, pad, pad, pad);
+        wrap.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        d.setContentView(wrap);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawableResource(android.R.color.transparent);
+            int width = Math.min(dp(a, 380), a.getResources().getDisplayMetrics().widthPixels);
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        d.show();
+        return d;
     }
 
     /** "12.3 GB", "870 MB". */

@@ -1,7 +1,6 @@
 package dev.hayate.android;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -16,7 +15,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Switch;
@@ -35,17 +36,12 @@ import java.util.List;
 /**
  * A new Mac: choose a macOS (a series, then its version), name the Mac and size it; then the restore
  * image is downloaded from Apple (resuming), the boot ROM fetched, the Mac's files made, and macOS
- * restored on it: its ROM boots in DFU mode and the restore runs over its USB port, as
- * Virtualization framework's installer does (Henge's installer, linked into libhayate.so).
- *
- * <p>Runs in the Macs' own process (":vm"): an install is a machine run, and the engine holds one per
- * process. It opens in the app's own task, over Home. The install itself is a {@link Job} of the
- * process, so the screen can be left and opened again (from Home or the notification) while it works.
+ * restored on it over DFU/USB (Henge's installer, linked into libhayate.so).
  */
 public final class NewMacActivity extends Activity {
     /** The stages shown while installing, in order. */
     static final int ST_DOWNLOAD = 0, ST_PREPARE = 1, ST_WRITE = 2, ST_FINISH = 3, STAGES = 4;
-    /** Rough minutes for each stage on a phone like the Fold7 (the download's comes from its size). */
+    /** Rough minutes for each stage on a flagship phone (the download's comes from its size). */
     private static final int[] MINUTES = {0, 5, 30, 10};
 
     /** An install in this process: its thread writes, the screen reads twice a second. */
@@ -86,26 +82,26 @@ public final class NewMacActivity extends Activity {
     private int ramMb, diskIndex = 1;
     private boolean keepImage;
     private boolean onChooser;
+    private Ui.Page currentPage;
 
     // The progress screen's views, one row per stage.
-    private TextView[] stageBadge, stageTitle, stageNote, stageDetail;
+    private FrameLayout[] stageBadgeWrap;
+    private TextView[] stageBadgeNum, stageTitle, stageNote, stageDetail;
+    private ImageView[] stageBadgeIcon;
     private ProgressBar[] stageBar;
     private LinearLayout[] stageRow;
     private TextView headline;
     private LinearLayout doneBox;
+    private TextView cancelBtn;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().setStatusBarColor(Ui.PAGE);
-        getWindow().setNavigationBarColor(Ui.PAGE);
         if (job != null) {
             progress();
             return;
         }
         if (Native.state() != Native.NOT_STARTED) {
-            // This process ran a Mac that has stopped, and the engine takes one machine per process:
-            // open again in a fresh one (in this same task, over Home).
             startActivity(new Intent(this, NewMacActivity.class));
             finish();
             android.os.Process.killProcess(android.os.Process.myPid());
@@ -128,6 +124,12 @@ public final class NewMacActivity extends Activity {
         }, "hamachi-catalog").start();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Ui.styleWindow(this, Ui.PAGE);
+    }
+
     // ---- What to install ----
 
     private String statusNote(Catalog.Release r) {
@@ -143,14 +145,14 @@ public final class NewMacActivity extends Activity {
     }
 
     private void chooser() {
+        int savedScrollY = currentPage != null ? currentPage.scroll.getScrollY() : 0;
         onChooser = true;
         if (series.isEmpty()) {
-            Ui.Page page = new Ui.Page(this, getString(R.string.new_title), getString(R.string.new_subtitle));
-            page.column.addView(Ui.text(this, getString(R.string.err_no_catalog), 15, Ui.BAD));
+            currentPage = new Ui.Page(this, getString(R.string.new_title), null, true);
+            currentPage.column.addView(Ui.text(this, getString(R.string.err_no_catalog), 15, Ui.BAD));
             return;
         }
         if (chosenSeries == null || !series.contains(chosenSeries)) {
-            // First time: the series of a tested release; after the list is refreshed: the same series and build.
             Catalog.Series pick = null;
             for (Catalog.Series s : series) {
                 if (chosenSeries != null ? s.major == chosenSeries.major : s.preferred().status() == Catalog.TESTED_OK) {
@@ -164,95 +166,109 @@ public final class NewMacActivity extends Activity {
             for (Catalog.Release r : chosenSeries.releases) if (r.build.equals(build)) chosen = r;
             if (chosen == null) chosen = chosenSeries.preferred();
         }
-        Ui.Page page = new Ui.Page(this, getString(R.string.new_title), getString(R.string.new_subtitle));
-        LinearLayout col = page.column;
+        currentPage = new Ui.Page(this, getString(R.string.new_title), null, true);
+        LinearLayout col = currentPage.column;
 
-        // The series, as Reims-Go-style tiles in a row.
+        // Flat sharp series strip
         col.addView(Ui.heading(this, getString(R.string.new_section_macos)));
         HorizontalScrollView strip = new HorizontalScrollView(this);
         strip.setHorizontalScrollBarEnabled(false);
         LinearLayout tiles = new LinearLayout(this);
-        tiles.setPadding(0, 0, 0, Ui.dp(this, 4));
+        tiles.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 8));
         strip.addView(tiles);
         for (Catalog.Series s : series) {
             LinearLayout t = new LinearLayout(this);
             t.setOrientation(LinearLayout.VERTICAL);
             t.setGravity(Gravity.CENTER_HORIZONTAL);
-            t.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            t.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 8));
             boolean on = s == chosenSeries;
-            android.graphics.drawable.GradientDrawable bg = Ui.round(on ? Ui.CARD_PRESSED : Ui.CARD, 18, this);
-            bg.setStroke(Ui.dp(this, 2), on ? Ui.ACCENT : Ui.CARD);
-            t.setBackground(bg);
+            t.setBackground(on
+                ? Ui.bottomAccent(this, Ui.CARD_PRESSED, Ui.PRIMARY_BG, 2)
+                : Ui.rippleFlat(Ui.SURFACE, Ui.RIPPLE_LIGHT));
             SeriesArt art = new SeriesArt(this, s.major, false);
-            t.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
+            t.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 60)));
             String sn = Catalog.seriesName(s.major);
-            TextView label = Ui.text(this, sn != null ? sn : "macOS " + s.major, 13, on ? Ui.TEXT : Ui.DIM);
+            TextView label = Ui.text(this, sn != null ? sn : "macOS " + s.major, 12, on ? Ui.TEXT : Ui.DIM);
             label.setGravity(Gravity.CENTER);
             label.setPadding(0, Ui.dp(this, 6), 0, 0);
-            if (on) label.setTypeface(Typeface.DEFAULT_BOLD);
-            t.addView(label, new LinearLayout.LayoutParams(Ui.dp(this, 76), ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (on) label.setTypeface(Ui.medium());
+            t.addView(label, new LinearLayout.LayoutParams(Ui.dp(this, 74), ViewGroup.LayoutParams.WRAP_CONTENT));
             t.setOnClickListener(v -> {
                 chosenSeries = s;
                 chosen = s.preferred();
                 chooser();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Ui.dp(this, 10);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Ui.dp(this, 6);
             tiles.addView(t, lp);
         }
         col.addView(strip);
 
-        // The chosen series: its picture, name, versions and what the chosen one means here.
-        LinearLayout card = Ui.card(this);
-        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 14));
+        // Selected series details (flat, hairline-delimited)
+        LinearLayout detailSec = new LinearLayout(this);
+        detailSec.setOrientation(LinearLayout.VERTICAL);
+        detailSec.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 14));
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(new SeriesArt(this, chosenSeries.major, true), new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 70)));
+        head.addView(new SeriesArt(this, chosenSeries.major, true), new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 60)));
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
         names.setPadding(Ui.dp(this, 14), 0, 0, 0);
-        TextView sname = Ui.text(this, chosenSeries.name(), 20, Ui.TEXT);
+        TextView sname = Ui.text(this, chosenSeries.name(), 18, Ui.TEXT);
         sname.setTypeface(Typeface.DEFAULT_BOLD);
         names.addView(sname);
-        names.addView(Ui.text(this, getString(R.string.new_versions_count, chosenSeries.releases.size()), 13, Ui.DIM));
+        names.addView(Ui.tnum(Ui.text(this, getString(R.string.new_versions_count, chosenSeries.releases.size()), 12.5f, Ui.DIM)));
         head.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        card.addView(head);
+        detailSec.addView(head);
 
-        TextView vlabel = Ui.text(this, getString(R.string.new_version), 13, Ui.DIM);
-        vlabel.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6));
-        card.addView(vlabel);
         HorizontalScrollView vs = new HorizontalScrollView(this);
         vs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(this);
         vs.addView(chips);
         for (Catalog.Release r : chosenSeries.releases) {
             boolean on = r == chosen;
-            TextView chip = Ui.text(this, r.version + (r.status() == Catalog.TESTED_OK ? "  ✓" : ""), 14, on ? 0xffffffff : Ui.TEXT);
-            chip.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
-            chip.setBackground(Ui.round(on ? Ui.ACCENT : 0xff2a2c32, 16, this));
-            if (on) chip.setTypeface(Typeface.DEFAULT_BOLD);
+            boolean tested = r.status() == Catalog.TESTED_OK;
+            TextView chip = Ui.tnum(Ui.text(this, r.version, 13, on ? Ui.PRIMARY_FG : Ui.DIM));
+            chip.setTypeface(on ? Ui.medium() : Typeface.DEFAULT);
+            chip.setGravity(Gravity.CENTER_VERTICAL);
+            chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+            chip.setBackground(on
+                ? Ui.rippleFlat(Ui.PRIMARY_BG, Ui.RIPPLE_DARK)
+                : Ui.rippleFlat(Ui.SURFACE, Ui.RIPPLE_LIGHT));
+            if (tested) {
+                Ui.setLeadingIcon(this, chip, R.drawable.ic_check, 13, on ? Ui.PRIMARY_FG : Ui.GOOD, 5);
+            }
             chip.setOnClickListener(v -> {
                 chosen = r;
                 chooser();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Ui.dp(this, 8);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Ui.dp(this, 4);
             chips.addView(chip, lp);
         }
-        card.addView(vs);
+        LinearLayout.LayoutParams vsp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vsp.topMargin = Ui.dp(this, 12);
+        detailSec.addView(vs, vsp);
 
-        TextView detail = Ui.text(this, chosen.name() + " (" + chosen.build + ") · "
-            + (chosen.local(this) != null ? getString(R.string.new_on_phone_short) : getString(R.string.new_download_short, Ui.bytes(chosen.bytes))), 14, Ui.TEXT);
-        detail.setPadding(0, Ui.dp(this, 12), 0, 0);
-        card.addView(detail);
-        TextView status = Ui.text(this, statusNote(chosen), 13, statusColor(chosen));
-        status.setPadding(0, Ui.dp(this, 4), 0, 0);
-        card.addView(status);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cp.topMargin = Ui.dp(this, 12);
-        col.addView(card, cp);
+        LinearLayout metaLine = new LinearLayout(this);
+        metaLine.setOrientation(LinearLayout.HORIZONTAL);
+        metaLine.setGravity(Gravity.CENTER_VERTICAL);
+        metaLine.setPadding(0, Ui.dp(this, 10), 0, 0);
+        TextView detail = Ui.tnum(Ui.text(this, chosen.name() + " (" + chosen.build + ") · "
+            + (chosen.local(this) != null ? getString(R.string.new_on_phone_short) : Ui.bytes(chosen.bytes)), 13, Ui.DIM));
+        metaLine.addView(detail, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView status = Ui.statusTag(this, statusNote(chosen), statusColor(chosen));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.leftMargin = Ui.dp(this, 10);
+        metaLine.addView(status, slp);
+        detailSec.addView(metaLine);
+        col.addView(detailSec);
 
-        // The Mac: name, memory (coloured by this phone's RAM), disk, keeping the image.
+        // Machine config form
         col.addView(Ui.heading(this, getString(R.string.new_section_mac)));
         LinearLayout form = Ui.card(this);
         EditText name = Ui.field(this, nameValue, getString(R.string.settings_name_hint));
@@ -268,23 +284,25 @@ public final class NewMacActivity extends Activity {
                 nameValue = e.toString();
             }
         });
-        form.addView(name);
+        Ui.addRow(form, name);
         Ui.memoryRow(form, getString(R.string.settings_macos_memory), ramMb, v -> ramMb = v);
         int[] sizes = {48, 64, 96, 128};
         Ui.choiceRow(form, getString(R.string.new_disk), new String[] {"48 GB", "64 GB", "96 GB", "128 GB"}, diskIndex, i -> diskIndex = i);
-        Switch keep = Ui.toggleRow(form, getString(R.string.new_keep_image), getString(R.string.new_keep_image_note), keepImage);
+        Switch keep = Ui.toggleRow(form, getString(R.string.new_keep_image), null, keepImage);
         keep.setOnCheckedChangeListener((b, on) -> keepImage = on);
         col.addView(form);
-        TextView note = Ui.text(this, getString(R.string.new_note), 13, Ui.DIM);
-        note.setPadding(Ui.dp(this, 6), Ui.dp(this, 7), Ui.dp(this, 6), 0);
-        col.addView(note);
 
         Ui.spacer(col, 20);
-        TextView go = Ui.button(this, getString(R.string.new_install_named, chosen.name()), Ui.ACCENT, v -> {
+        TextView go = Ui.button(this, R.drawable.ic_download, getString(R.string.new_install_named, chosen.name()), Ui.PRIMARY_BG, v -> {
             String n = nameValue.trim();
             start(n.isEmpty() ? "Mac" : n, ramMb, sizes[diskIndex], keepImage);
         });
         col.addView(go, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (savedScrollY > 0) {
+            final Ui.Page p = currentPage;
+            p.scroll.post(() -> p.scroll.scrollTo(0, savedScrollY));
+        }
     }
 
     private String uniqueName() {
@@ -322,50 +340,60 @@ public final class NewMacActivity extends Activity {
     }
 
     private void alert(String title, String message) {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(android.R.string.ok, null)
-            .show();
+        Ui.dialog(this, title, message, getString(R.string.dialog_ok), Ui.ACCENT, null, null);
     }
 
     private static int downloadMinutes(Catalog.Release r) {
-        return (int) Math.max(1, Math.round(r.bytes / (25.0 * (1 << 20)) / 60)); // at about 25 MB/s
+        return (int) Math.max(1, Math.round(r.bytes / (25.0 * (1 << 20)) / 60));
     }
 
-    /** The stages, all of them listed, the current one large. */
+    /** The stages, all of them listed, the active one highlighted. */
     private void progress() {
         onChooser = false;
+        doneShown = false;
         Job j = job;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        Ui.Page page = new Ui.Page(this, getString(R.string.inst_title), getString(R.string.inst_subtitle, j.release.name(), j.name));
-        LinearLayout col = page.column;
+        currentPage = new Ui.Page(this, getString(R.string.inst_title), getString(R.string.inst_subtitle, j.release.name(), j.name), true);
+        LinearLayout col = currentPage.column;
+
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 4));
+        top.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 6));
         top.addView(new SeriesArt(this, j.release.major, false), new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
-        headline = Ui.text(this, "", 15, Ui.DIM);
+        headline = Ui.tnum(Ui.text(this, "", 14, Ui.DIM));
         headline.setPadding(Ui.dp(this, 12), 0, 0, 0);
         top.addView(headline, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         col.addView(top);
 
         String[] titles = {getString(R.string.stage_download), getString(R.string.stage_prepare), getString(R.string.stage_write),
             getString(R.string.stage_finish)};
-        stageBadge = new TextView[STAGES];
+        stageBadgeWrap = new FrameLayout[STAGES];
+        stageBadgeNum = new TextView[STAGES];
+        stageBadgeIcon = new ImageView[STAGES];
         stageTitle = new TextView[STAGES];
         stageNote = new TextView[STAGES];
         stageDetail = new TextView[STAGES];
         stageBar = new ProgressBar[STAGES];
         stageRow = new LinearLayout[STAGES];
+        LinearLayout stagesSec = Ui.card(this);
         for (int i = 0; i < STAGES; i++) {
-            LinearLayout row = Ui.card(this);
-            row.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
             LinearLayout line = new LinearLayout(this);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            TextView badge = Ui.text(this, String.valueOf(i + 1), 14, Ui.TEXT);
-            badge.setGravity(Gravity.CENTER);
-            badge.setTypeface(Typeface.DEFAULT_BOLD);
-            line.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+
+            FrameLayout badge = new FrameLayout(this);
+            TextView num = Ui.tnum(Ui.text(this, String.valueOf(i + 1), 12.5f, Ui.DIM));
+            num.setGravity(Gravity.CENTER);
+            num.setTypeface(Typeface.DEFAULT_BOLD);
+            badge.addView(num, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            ImageView icon = Ui.icon(this, R.drawable.ic_check, 14, 0xffffffff);
+            icon.setVisibility(View.GONE);
+            badge.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14), Gravity.CENTER));
+            line.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+
             LinearLayout texts = new LinearLayout(this);
             texts.setOrientation(LinearLayout.VERTICAL);
             texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
@@ -374,33 +402,44 @@ public final class NewMacActivity extends Activity {
             String est = i == ST_DOWNLOAD
                 ? (j.local ? getString(R.string.stage_on_phone) : getString(R.string.stage_about_net, downloadMinutes(j.release), Ui.bytes(j.release.bytes)))
                 : getString(R.string.stage_about, MINUTES[i]);
-            TextView note = Ui.text(this, est, 12, Ui.FAINT);
+            TextView note = Ui.tnum(Ui.text(this, est, 12, Ui.FAINT));
             texts.addView(note);
             line.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             row.addView(line);
+
             ProgressBar bar = Ui.bar(this);
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 2));
             bp.topMargin = Ui.dp(this, 12);
             row.addView(bar, bp);
-            TextView detail = Ui.text(this, "", 13, Ui.DIM);
-            detail.setPadding(0, Ui.dp(this, 4), 0, 0);
+            TextView detail = Ui.tnum(Ui.text(this, "", 12.5f, Ui.DIM));
+            detail.setPadding(0, Ui.dp(this, 6), 0, 0);
             row.addView(detail);
-            stageBadge[i] = badge;
+
+            stageBadgeWrap[i] = badge;
+            stageBadgeNum[i] = num;
+            stageBadgeIcon[i] = icon;
             stageTitle[i] = title;
             stageNote[i] = note;
             stageDetail[i] = detail;
             stageBar[i] = bar;
             stageRow[i] = row;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = Ui.dp(this, 10);
-            col.addView(row, lp);
+            Ui.addRow(stagesSec, row);
         }
+        col.addView(Ui.divider(this));
+        col.addView(stagesSec);
+        col.addView(Ui.divider(this));
+
         doneBox = new LinearLayout(this);
         doneBox.setOrientation(LinearLayout.VERTICAL);
         col.addView(doneBox);
-        TextView keep = Ui.text(this, getString(R.string.inst_keep_open), 13, Ui.DIM);
-        keep.setPadding(Ui.dp(this, 6), Ui.dp(this, 12), 0, 0);
-        col.addView(keep);
+
+        cancelBtn = Ui.button(this, getString(R.string.new_cancel_install), Ui.BAD_SOFT, v -> confirmStop());
+        cancelBtn.setTextColor(Ui.BAD);
+        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cbp.topMargin = Ui.dp(this, 18);
+        col.addView(cancelBtn, cbp);
+
         render();
     }
 
@@ -414,15 +453,24 @@ public final class NewMacActivity extends Activity {
         for (int i = 0; i < STAGES; i++) {
             boolean done = i < cur || (i == ST_DOWNLOAD && j.local), now = i == cur && !j.finished;
             boolean failedHere = j.finished && !j.ok && i == j.stage;
-            stageBadge[i].setText(done ? "✓" : failedHere ? "!" : String.valueOf(i + 1));
-            stageBadge[i].setTextColor(done || now || failedHere ? 0xffffffff : Ui.DIM);
-            stageBadge[i].setBackground(Ui.round(done ? Ui.GOOD : failedHere ? Ui.BAD : now ? Ui.ACCENT : 0xff2a2c32, 14, this));
-            stageTitle[i].setTextSize(now ? 20 : 15);
-            stageTitle[i].setTypeface(now ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+
+            stageBadgeWrap[i].setBackground(Ui.flat(
+                done ? Ui.GOOD : failedHere ? Ui.BAD : now ? Ui.PRIMARY_BG : Ui.SURFACE));
+            if (done || failedHere) {
+                stageBadgeNum[i].setVisibility(View.GONE);
+                stageBadgeIcon[i].setVisibility(View.VISIBLE);
+                stageBadgeIcon[i].setImageResource(done ? R.drawable.ic_check : R.drawable.ic_warning);
+                stageBadgeIcon[i].setColorFilter(done ? Ui.PRIMARY_FG : 0xffffffff);
+            } else {
+                stageBadgeIcon[i].setVisibility(View.GONE);
+                stageBadgeNum[i].setVisibility(View.VISIBLE);
+                stageBadgeNum[i].setText(String.valueOf(i + 1));
+                stageBadgeNum[i].setTextColor(now ? Ui.PRIMARY_FG : Ui.DIM);
+            }
+
+            stageTitle[i].setTextSize(now ? 16 : 15);
+            stageTitle[i].setTypeface(now ? Typeface.DEFAULT_BOLD : Ui.medium());
             stageTitle[i].setTextColor(now || failedHere ? Ui.TEXT : done ? Ui.DIM : Ui.FAINT);
-            android.graphics.drawable.GradientDrawable bg = Ui.round(now ? Ui.CARD_PRESSED : Ui.CARD, 16, this);
-            if (now) bg.setStroke(Ui.dp(this, 2), Ui.ACCENT);
-            stageRow[i].setBackground(bg);
             stageBar[i].setVisibility(now ? View.VISIBLE : View.GONE);
             stageDetail[i].setVisibility(now && !j.detail.isEmpty() ? View.VISIBLE : View.GONE);
             if (now) {
@@ -432,7 +480,6 @@ public final class NewMacActivity extends Activity {
                 if (j.minutesLeft >= 0) stageNote[i].setText(getString(R.string.stage_left, j.minutesLeft));
             }
         }
-        // Minutes left in all: this stage's, then the estimates of those after it.
         if (!j.finished) {
             int left = j.minutesLeft >= 0 ? j.minutesLeft : MINUTES[Math.min(j.stage, STAGES - 1)];
             if (j.stage == ST_DOWNLOAD && j.minutesLeft < 0) left = downloadMinutes(j.release);
@@ -442,21 +489,29 @@ public final class NewMacActivity extends Activity {
             main.postDelayed(tick, 500);
         } else if (!doneShown) {
             doneShown = true;
+            if (cancelBtn != null) cancelBtn.setVisibility(View.GONE);
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             headline.setText(getString(j.ok ? R.string.inst_done : R.string.inst_failed));
             headline.setTextColor(j.ok ? Ui.GOOD : Ui.BAD);
-            LinearLayout box = Ui.card(this);
-            box.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
-            TextView t = Ui.text(this, getString(j.ok ? R.string.inst_done : R.string.inst_failed), 20, j.ok ? Ui.GOOD : Ui.BAD);
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(0, Ui.dp(this, 16), 0, 0);
+            TextView t = Ui.text(this, getString(j.ok ? R.string.inst_done : R.string.inst_failed), 18, j.ok ? Ui.GOOD : Ui.BAD);
             t.setTypeface(Typeface.DEFAULT_BOLD);
             box.addView(t);
-            box.addView(Ui.text(this, j.message, 14, Ui.DIM));
-            Ui.spacer(box, 14);
-            TextView home = Ui.button(this, getString(R.string.inst_home), Ui.ACCENT, v -> home());
+            TextView msg = Ui.text(this, j.message, 13.5f, Ui.DIM);
+            msg.setPadding(0, Ui.dp(this, 4), 0, 0);
+            box.addView(msg);
+            Ui.spacer(box, 16);
+            if (!j.ok) {
+                TextView logs = Ui.button(this, R.drawable.ic_share, getString(R.string.logs_share_install), Ui.SURFACE,
+                    v -> LogShare.share(this, "install.log"));
+                box.addView(logs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                Ui.spacer(box, 10);
+            }
+            TextView home = Ui.button(this, R.drawable.ic_home, getString(R.string.inst_home), Ui.PRIMARY_BG, v -> home());
             box.addView(home, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = Ui.dp(this, 16);
-            doneBox.addView(box, lp);
+            doneBox.addView(box);
         }
     }
 
@@ -467,9 +522,9 @@ public final class NewMacActivity extends Activity {
     }
 
     private static int stageOf(int step) {
-        if (step <= 1) return ST_PREPARE; // finding the Mac, starting the restore (unpacking what it sends)
-        if (step <= 3) return ST_WRITE; // writing macOS, checking it
-        return ST_FINISH; // firmware, system files
+        if (step <= 1) return ST_PREPARE;
+        if (step <= 3) return ST_WRITE;
+        return ST_FINISH;
     }
 
     private static String stepName(Context c, int step) {
@@ -488,7 +543,6 @@ public final class NewMacActivity extends Activity {
     private static void install(Context c, Job j, int ramMb, int diskGb, boolean keepImage) {
         File dir = null;
         try {
-            // The Mac's folder and the marker first: Home leaves it out and starts no Mac while this works.
             dir = Machines.newDir(c, j.name);
             Files.write(Machines.installingFile(c).toPath(), dir.getAbsolutePath().getBytes(StandardCharsets.UTF_8));
             File ipsw = j.release.local(c);
@@ -506,7 +560,6 @@ public final class NewMacActivity extends Activity {
             mac.ramMb = ramMb;
             Machines.save(c, mac);
             File log = new File(c.getFilesDir(), "install.log");
-            // The restore needs 2 GB and gets at most 4: it caches all it writes in the memory it is given.
             int restoreRam = Math.min(Math.max(ramMb, 2048), 4096);
             int cpus = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
             err = Native.install(dir.getPath(), ipsw.getPath(), new File(dir, "restore").getPath(), restoreRam, cpus, log.getPath());
@@ -520,7 +573,6 @@ public final class NewMacActivity extends Activity {
                 if (step == failed) throw new Exception(c.getString(R.string.err_restore_failed));
                 if (j.cancelled) throw new Exception(c.getString(R.string.err_cancelled));
                 if (Native.state() != Native.RUNNING) {
-                    // The restore ends with the machine restarting, and the restore tools finish a little after.
                     for (int i = 0; i < 90 && Native.installStep() != done; i++) Thread.sleep(1000);
                     if (Native.installStep() == done) break;
                     throw new Exception(c.getString(R.string.err_stopped));
@@ -543,7 +595,6 @@ public final class NewMacActivity extends Activity {
             j.message = c.getString(R.string.inst_done_msg, j.release.name(), j.name);
             j.ok = true;
         } catch (Exception e) {
-            // A half-installed Mac is no use, and its disk can be many gigabytes; the download stays.
             if (Native.running()) Native.stop();
             if (dir != null) Machines.forget(c, dir);
             Machines.installingFile(c).delete();
@@ -554,7 +605,6 @@ public final class NewMacActivity extends Activity {
         c.stopService(new Intent(c, MacService.class));
     }
 
-    /** The boot ROM: the app's copy, another Mac's, or else fetched from Apple (a few MB of a restore image). */
     private static File rom(Context c) throws Exception {
         File own = new File(c.getFilesDir(), Machines.ROM);
         if (own.length() > 100_000) return own;
@@ -569,7 +619,6 @@ public final class NewMacActivity extends Activity {
         return own;
     }
 
-    /** The restore image, downloaded (resuming what an earlier try left) into the app's storage. */
     private static File download(Context c, Job j) throws Exception {
         File dest = j.release.file(c), part = new File(dest.getPath() + ".part");
         for (int attempt = 1; attempt <= 20 && !j.cancelled; attempt++) {
@@ -587,7 +636,6 @@ public final class NewMacActivity extends Activity {
         throw new Exception(c.getString(R.string.err_download_failed));
     }
 
-    /** One try: continues from what part holds. True when it is all there. */
     private static boolean fetch(Context c, Job j, File part) throws Exception {
         long have = part.length();
         HttpURLConnection h = (HttpURLConnection) new URL(j.release.url).openConnection();
@@ -595,9 +643,9 @@ public final class NewMacActivity extends Activity {
         h.setReadTimeout(120_000);
         if (have > 0) h.setRequestProperty("Range", "bytes=" + have + "-");
         int code = h.getResponseCode();
-        if (code == 416) return true; // nothing left
+        if (code == 416) return true;
         if (code != 200 && code != 206) throw new Exception(c.getString(R.string.err_server, code));
-        if (code == 200) have = 0; // no resuming: from the start
+        if (code == 200) have = 0;
         long total = code == 206 ? have + h.getContentLengthLong() : h.getContentLengthLong();
         if (total <= 0) total = j.release.bytes;
         try (InputStream in = h.getInputStream(); RandomAccessFile out = new RandomAccessFile(part, "rw")) {
@@ -625,12 +673,27 @@ public final class NewMacActivity extends Activity {
         return have >= total;
     }
 
-    /** Home (under this screen in the task), ending this process when the engine ran in it. */
     private void home() {
         boolean used = Native.state() != Native.NOT_STARTED;
         job = null;
         finish();
         if (used) android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    private void confirmStop() {
+        Job j = job;
+        if (j == null || j.finished) {
+            home();
+            return;
+        }
+        Ui.dialog(this,
+            getString(R.string.inst_stop_title),
+            getString(R.string.inst_stop_msg),
+            getString(R.string.inst_stop), Ui.BAD, () -> {
+                j.cancelled = true;
+                if (Native.running()) Native.stop();
+            },
+            getString(R.string.inst_keep_going));
     }
 
     @Override
@@ -644,14 +707,6 @@ public final class NewMacActivity extends Activity {
             home();
             return;
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.inst_stop_title)
-            .setMessage(R.string.inst_stop_msg)
-            .setPositiveButton(R.string.inst_stop, (d, w) -> {
-                j.cancelled = true;
-                if (Native.running()) Native.stop();
-            })
-            .setNegativeButton(R.string.inst_keep_going, null)
-            .show();
+        confirmStop();
     }
 }

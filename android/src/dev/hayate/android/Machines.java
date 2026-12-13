@@ -20,7 +20,13 @@ final class Machines {
     static final String INSTALLED = "installed";
 
     static final int SCREEN_STANDARD = 0, SCREEN_SHARP = 1, SCREEN_WIDE = 2;
-    static final int TOUCH_DIRECT = 0, TOUCH_TRACKPAD = 1;
+    static final int TOUCH_DIRECT = 0, TOUCH_TRACKPAD = 1, TOUCH_NATIVE = 2;
+
+    static int touchLabelRes(int mode) {
+        if (mode == TOUCH_TRACKPAD) return R.string.touch_trackpad;
+        if (mode == TOUCH_NATIVE) return R.string.touch_native;
+        return R.string.touch_direct;
+    }
 
     /** One Mac and its settings. */
     static final class Mac {
@@ -39,6 +45,8 @@ final class Machines {
         /** {@link #TOUCH_DIRECT}: pointer goes where finger touches; {@link #TOUCH_TRACKPAD}: trackpad mode. */
         int touch;
         boolean reverseScroll, verboseBoot;
+        /** How many times bigger than macOS draws it the pointer is shown (1 to 4; HV_CURSOR_SCALE). */
+        int cursorScale;
 
         Mac(File dir) {
             this.dir = dir;
@@ -57,7 +65,7 @@ final class Machines {
             String ram = ramMb % 1024 == 0 ? (ramMb / 1024) + " GB" : String.format(java.util.Locale.US, "%.1f GB", ramMb / 1024.0);
             int[] s = screenSize(c, screen, adaptiveDisplay);
             String hidpi = s[2] > 0 ? " HiDPI" : "";
-            String touchStr = c.getString(touch == TOUCH_DIRECT ? R.string.touch_direct : R.string.touch_trackpad);
+            String touchStr = c.getString(touchLabelRes(touch));
             return c.getString(R.string.summary_format, ram, s[0], s[1], hidpi, touchStr);
         }
 
@@ -107,11 +115,21 @@ final class Machines {
         return mi.totalMem / (1024 * 1024);
     }
 
+    /** Nominal advertised RAM in GB (e.g. 11.2 GiB reported by Android -> 12 GB). */
+    static int nominalRamGb(Context c) {
+        long mb = deviceRamMb(c);
+        int[] tiers = {2, 3, 4, 6, 8, 10, 12, 16, 18, 24, 32};
+        for (int gb : tiers) {
+            if (mb <= gb * 1024L + 256L) return gb;
+        }
+        return (int) Math.round(mb / 1024.0);
+    }
+
     /*
-     * Memory for the Mac, by the phone's RAM (any phone, not one model's numbers): Android, the GPU's
-     * copies of macOS's surfaces and the engine's own buffers need the rest. Up to about a third of
-     * the phone's RAM is safe; up to half works but leaves Android little (other apps get closed);
-     * more is not recommended (Android may stop the Mac). The slider ends 3.5 GB short of the total.
+     * Memory for the Mac, scaled cleanly for any Android device (4 GB through 24+ GB): Android, the
+     * GPU's copies of macOS's surfaces, and the engine's own buffers need the rest. Reserve 30% of
+     * device RAM clamped to [2 GB, 3.5 GB] so 6 GB phones still offer a 2–3 GB range while 12+ GB
+     * phones reserve a full 3.5 GB headroom.
      */
     static final int ZONE_SAFE = 0, ZONE_CAUTION = 1, ZONE_RISKY = 2;
 
@@ -129,14 +147,16 @@ final class Machines {
         return Math.min(4, maxCpus());
     }
 
-    /** Guest RAM limit in MB: the phone's RAM less 3.5 GB, at least 2 GB. */
+    /** Guest RAM limit in MB: device RAM minus adaptive headroom (2–3.5 GB), at least 2 GB. */
     static int maxRamMb(Context c) {
-        return Math.max(2048, floor512(deviceRamMb(c) - 3584));
+        long dev = deviceRamMb(c);
+        long reserve = Math.min(3584L, Math.max(2048L, dev * 30 / 100));
+        return Math.max(2048, floor512(dev - reserve));
     }
 
     /** The largest safe amount (green). */
     static int safeRamMb(Context c) {
-        return Math.min(maxRamMb(c), floor512(deviceRamMb(c) * 35 / 100));
+        return Math.max(2048, Math.min(maxRamMb(c), floor512(deviceRamMb(c) * 36 / 100)));
     }
 
     /** The largest amount that works with care (yellow). */
@@ -225,6 +245,7 @@ final class Machines {
         m.adaptiveDisplay = p.getBoolean(k + "adaptiveDisplay", false);
         m.gpuDriverId = p.getString(k + "gpuDriverId", "");
         m.touch = p.getInt(k + "touch", TOUCH_DIRECT);
+        m.cursorScale = Math.max(1, Math.min(p.getInt(k + "cursorScale", 2), 4));
         return m;
     }
 
@@ -241,6 +262,7 @@ final class Machines {
             .putBoolean(k + "adaptiveDisplay", m.adaptiveDisplay)
             .putString(k + "gpuDriverId", m.gpuDriverId != null ? m.gpuDriverId : "")
             .putInt(k + "touch", m.touch)
+            .putInt(k + "cursorScale", m.cursorScale)
             .apply();
     }
 

@@ -21,13 +21,18 @@ import android.view.inputmethod.InputMethodManager;
  * clicks there, moving drags (the button held), a long press right-clicks, two fingers scroll, a
  * two-finger tap right-clicks and a three-finger tap shows or hides the keyboard.
  *
+ * <p>Native touch ({@link Machines#TOUCH_NATIVE}): sends up to 10-finger USB HID Multi-Touch
+ * Digitizer reports directly to macOS without moving the mouse cursor.
+ *
  * <p>Trackpad ({@link Machines#TOUCH_TRACKPAD}): one finger moves the pointer, a tap clicks, a long
  * press then moving drags, two fingers scroll, a two-finger tap right-clicks, a three-finger tap
  * shows the keyboard. A gesture that has had two fingers never moves the pointer, and one finger's
  * first {@link #SETTLE_MS} ms of movement wait in case a second lands.
  *
- * <p>A mouse is captured: its own movement, buttons and wheel go to the Mac. A hardware keyboard's
- * keys go to the Mac before Android's own handling; the soft keyboard types US-layout characters.
+ * <p>A mouse is captured on click (and hovered when uncaptured): its movement, buttons and wheel
+ * go to the Mac. A stylus hovers and drags directly, with barrel-button right-click. A hardware
+ * keyboard's keys go to the Mac before Android's own handling; the soft keyboard types US-layout
+ * characters.
  */
 final class MacView extends SurfaceView {
     private static final long SETTLE_MS = 70, LONG_PRESS_MS = 450, TAP_MS = 300, DOUBLE_TAP_MS = 450;
@@ -48,6 +53,10 @@ final class MacView extends SurfaceView {
     private boolean moved, dragging, longPressed;
     private int mouseButtons;
     private float mouseResidueX, mouseResidueY, wheelY, wheelX;
+    /** Active stylus press button (-1 when up, 0 left, 1 right). */
+    private int stylusButton = -1;
+    /** Reusable buffers for native multi-touch HID digitizer frames (zero per-event allocation). */
+    private final int[] touchIds = new int[10], touchXs = new int[10], touchYs = new int[10], touchStates = new int[10];
     /** The last tap (direct touch), so a double tap clicks twice at the same point. */
     private long lastTapAt;
     private int lastTapMacX, lastTapMacY;
@@ -109,12 +118,83 @@ final class MacView extends SurfaceView {
         if (ix != 0 || iy != 0) pointerBy(ix, iy);
     }
 
+    private static boolean isStylus(MotionEvent e) {
+        if (e.getPointerCount() <= 0) return false;
+        int t = e.getToolType(0);
+        return t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER;
+    }
+
+    private void sendNativeTouch(MotionEvent e) {
+        int action = e.getActionMasked();
+        int liftedIndex = action == MotionEvent.ACTION_POINTER_UP ? e.getActionIndex() : -1;
+        int n = Math.min(e.getPointerCount(), touchIds.length);
+        float w = Math.max(1, getWidth() - 1);
+        float h = Math.max(1, getHeight() - 1);
+        for (int i = 0; i < n; i++) {
+            touchIds[i] = e.getPointerId(i) & 0xff;
+            touchXs[i] = Math.max(0, Math.min(32767, Math.round(e.getX(i) * 32767f / w)));
+            touchYs[i] = Math.max(0, Math.min(32767, Math.round(e.getY(i) * 32767f / h)));
+            if (action == MotionEvent.ACTION_CANCEL) {
+                touchStates[i] = 0; // tip=0, inRange=0, confidence=0 (palm/system cancel)
+            } else if (action == MotionEvent.ACTION_UP || i == liftedIndex) {
+                touchStates[i] = 4; // tip=0, inRange=0, confidence=1 (clean lift)
+            } else {
+                touchStates[i] = 7; // tip=1, inRange=1, confidence=1 (active contact)
+            }
+        }
+        Native.touchFrame(touchIds, touchXs, touchYs, touchStates, n);
+    }
+
+    private boolean handleStylusTouch(MotionEvent e) {
+        int action = e.getActionMasked();
+        int x = macX(e.getX()), y = macY(e.getY());
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                pointerTo(x, y);
+                stylusButton = (e.getButtonState() & MotionEvent.BUTTON_STYLUS_PRIMARY) != 0 ? 1 : 0;
+                Keys.mouseButton(stylusButton, true);
+                break;
+            case MotionEvent.ACTION_MOVE:
+                pointerTo(x, y);
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                pointerTo(x, y);
+                if (stylusButton >= 0) {
+                    Keys.mouseButton(stylusButton, false);
+                    stylusButton = -1;
+                }
+                break;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onHoverEvent(MotionEvent e) {
+        if (!Native.running()) return super.onHoverEvent(e);
+        if ((e.isFromSource(InputDevice.SOURCE_MOUSE) && !hasPointerCapture()) || isStylus(e)) {
+            int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_HOVER_MOVE || action == MotionEvent.ACTION_HOVER_ENTER) {
+                pointerTo(macX(e.getX()), macY(e.getY()));
+            }
+            return true;
+        }
+        return super.onHoverEvent(e);
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (!Native.running()) return true;
         if (e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             capture();
             mouseButtons(e.getButtonState());
+            return true;
+        }
+        if (isStylus(e)) {
+            return handleStylusTouch(e);
+        }
+        if (mode == Machines.TOUCH_NATIVE) {
+            sendNativeTouch(e);
             return true;
         }
         int n = e.getPointerCount();
@@ -144,6 +224,10 @@ final class MacView extends SurfaceView {
                 heldX = heldY = 0; // a scroll after all: the first finger's movement is dropped
                 lastX = average(e, true, -1);
                 lastY = average(e, false, -1);
+                if (!moved) {
+                    startX = lastX;
+                    startY = lastY;
+                }
                 lastAt = now;
                 if (dragging) {
                     // A second finger ends a drag; the gesture scrolls from here.

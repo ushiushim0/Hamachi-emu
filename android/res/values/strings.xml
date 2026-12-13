@@ -6,10 +6,10 @@
     <string name="home_subtitle">Virtual Mac on %1$s</string>
     <string name="home_section_macs">Macs</string>
     <string name="home_section_controls">Controls</string>
-    <string name="home_empty">No Macs yet. Tap New Mac to install macOS from Apple on a new virtual Mac.</string>
-    <string name="home_controls_help">Direct touch: tap to click, drag directly, long-press to right-click, two-finger scroll, two-finger tap to right-click, three-finger tap for keyboard.\nTrackpad: move the pointer with one finger, tap to click, long-press then drag.\nTap ⋯ at the bottom-right for keyboard, special keys (⌘ ⌥ ⌃ Esc…), input mode, settings, and power. Hardware keyboards and mice also work directly.</string>
-    <string name="home_running_badge">● Running</string>
-    <string name="home_disk_usage">Disk %1$s used / %2$s</string>
+    <string name="home_empty">No Macs installed.</string>
+    <string name="home_controls_help">Direct pointer: tap to click, drag directly, long-press to right-click, two-finger scroll, two-finger tap to right-click, three-finger tap for keyboard.\nNative touch: forwards multi-touch directly as a USB HID touch screen (experimental; stock macOS 27 restricts external touch screens unless guest support is enabled).\nTrackpad: move the pointer with one finger, tap to click, long-press then drag.\nUse the bottom-right control dock for keyboard, special keys, input mode, settings, and power. Hardware keyboards, mice, and styluses also work directly.</string>
+    <string name="home_running_badge">Running</string>
+    <string name="home_disk_usage">%1$s / %2$s</string>
     <string name="home_cannot_start">Cannot start: %1$s</string>
     <string name="home_another_running">Another Mac is running. Shut it down before starting this one.</string>
     <string name="home_open">Open</string>
@@ -18,12 +18,13 @@
 
     <!-- Machines / summaries -->
     <string name="missing_file">%1$s is missing</string>
-    <string name="summary_format">Memory %1$s · Display %2$d×%3$d%4$s · %5$s</string>
-    <string name="touch_direct">Direct touch</string>
+    <string name="summary_format">%1$s · %2$d×%3$d%4$s · %5$s</string>
+    <string name="touch_direct">Direct pointer</string>
+    <string name="touch_native">Native touch</string>
     <string name="touch_trackpad">Trackpad</string>
 
     <!-- Settings screen -->
-    <string name="settings_running_note">This Mac is running. Memory, startup, and GPU driver changes apply on the next boot. Adaptive display and input settings apply immediately.</string>
+    <string name="settings_running_note">Running — memory, CPU &amp; GPU apply on next boot</string>
     <string name="settings_section_name">Name</string>
     <string name="settings_name_hint">Name</string>
     <string name="settings_section_memory">Memory and CPU</string>
@@ -75,7 +76,7 @@
     <string name="gpu_loading">Fetching driver releases from GitHub…</string>
     <string name="gpu_fetch_error">Could not fetch online list: %1$s</string>
     <string name="gpu_no_online">No compatible packages found.</string>
-    <string name="gpu_recommended_badge">★ Recommended</string>
+    <string name="gpu_recommended_badge">Recommended</string>
     <string name="gpu_download">Download</string>
     <string name="gpu_downloading">Downloading… %1$d%%</string>
     <string name="gpu_installed_badge">Installed</string>
@@ -89,12 +90,16 @@
     <string name="settings_trackpad_speed">Trackpad speed</string>
     <string name="settings_reverse_scroll">Reverse scroll direction</string>
     <string name="settings_reverse_scroll_note">Two-finger scroll moves content opposite to your fingers.</string>
-    <string name="settings_input_note">Direct touch: tap to click, drag, long-press to right-click, two-finger scroll. Trackpad: use the whole screen like a MacBook trackpad. You can also switch during a session via the ⋯ menu.</string>
+    <string name="settings_pointer_size">Pointer size</string>
+    <string name="settings_pointer_value">%d×</string>
+    <string name="settings_pointer_value_native">%d× (macOS’s own)</string>
+    <string name="settings_pointer_note">Takes effect at the next start. At 1×, macOS can enlarge the pointer itself: System Settings → Accessibility → Display → Pointer size.</string>
+    <string name="settings_input_note">Direct pointer: tap, drag, long-press right-click, and two-finger scroll everywhere. Native touch: sends USB HID multi-touch without warping the pointer (experimental; stock macOS 27 restricts external touch screens without guest-side support). Trackpad: use the whole screen like a MacBook trackpad. Switch anytime from the session menu.</string>
     <string name="settings_section_startup">Startup</string>
     <string name="settings_verbose_boot">Verbose boot</string>
     <string name="settings_verbose_boot_note">Show kernel boot logs instead of the Apple logo while starting macOS.</string>
     <string name="settings_section_storage">Storage</string>
-    <string name="settings_storage_usage">%1$s used / %2$s</string>
+    <string name="settings_storage_usage">%1$s / %2$s</string>
 
     <!-- Running session (MainActivity & SessionMenu) -->
     <string name="boot_show_log">Show log</string>
@@ -119,7 +124,7 @@
     <string name="menu_force_stop">Force Stop</string>
     <string name="menu_shutdown_hint">Shut Down presses the Mac\'s power button so macOS asks whether to Shut Down, Restart, or Sleep.</string>
     <string name="dialog_force_stop_title">Force stop %1$s?</string>
-    <string name="dialog_force_stop_message">This is like unplugging power. Unsaved work in macOS will be lost and disk repair may be needed on next boot.</string>
+    <string name="dialog_force_stop_message">Unsaved work in macOS will be lost.</string>
     <string name="dialog_cancel">Cancel</string>
     <string name="dialog_ok">OK</string>
 
@@ -143,8 +148,8 @@
     <string name="new_section_mac">This Mac</string>
     <string name="new_on_phone">On this phone · %1$s</string>
     <string name="new_download">Download %1$s · %2$s</string>
-    <string name="new_note_recommended">Tested with Hamachi: recommended.</string>
-    <string name="new_note_untested">Not tested with Hamachi yet.</string>
+    <string name="new_note_recommended">Verified</string>
+    <string name="new_note_untested">Untested</string>
     <string name="new_disk">Disk</string>
     <string name="new_keep_image">Keep the restore image</string>
     <string name="new_keep_image_note">Keeps the downloaded image (about 20 GB) for installing again.</string>
@@ -193,8 +198,8 @@
     <string name="mem_safe">Safe: leaves Android and the GPU enough memory.</string>
     <string name="mem_caution">Caution: works, but Android may close other apps.</string>
     <string name="mem_risky">Not recommended: Android may stop the Mac when memory runs short.</string>
-    <string name="new_note_supported">Supported (graphics are built for macOS 26 and later), not tested on this version yet.</string>
-    <string name="new_note_untested_old">Not tested: graphics are built for macOS 26 and later, so the screen may stay dark.</string>
+    <string name="new_note_supported">Supported</string>
+    <string name="new_note_untested_old">Untested</string>
     <string name="new_versions_count">%1$d versions</string>
     <string name="new_version">Version</string>
     <string name="new_on_phone_short">already on this phone</string>
@@ -213,4 +218,18 @@
     <string name="menu_fit_screen">Fit screen</string>
     <string name="fit_above_keyboard">Screen fitted above the keyboard</string>
     <string name="fit_whole_window">Screen fitted to the window</string>
+    <string name="nav_back">Back</string>
+    <string name="settings_section_danger">Manage</string>
+    <string name="settings_delete_mac">Delete Mac</string>
+    <string name="settings_delete_running_note">Shut down this Mac before deleting it.</string>
+    <string name="dialog_delete_mac_title">Delete %1$s?</string>
+    <string name="dialog_delete_mac_message">This permanently deletes this virtual Mac and its disk (%1$s). This cannot be undone.</string>
+    <string name="dialog_delete">Delete</string>
+    <string name="new_cancel_install">Cancel installation</string>
+    <string name="gpu_online_non_adreno">Adreno only. Use System Default.</string>
+    <string name="mem_fixed_note">Fixed at %1$s on this %2$d GB device to leave enough memory for Android and the GPU.</string>
+    <string name="logs_share">Share logs</string>
+    <string name="logs_share_install">Share the install log</string>
+    <string name="logs_subject">Hamachi logs</string>
+    <string name="logs_none">No logs to share yet.</string>
 </resources>

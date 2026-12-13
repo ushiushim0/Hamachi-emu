@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.os.Build;
 import android.os.IBinder;
 
 /**
@@ -45,13 +46,17 @@ public final class MacService extends Service {
             new Intent(this, install ? NewMacActivity.class : MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(install ? android.R.drawable.stat_sys_download : android.R.drawable.ic_media_play)
+            .setSmallIcon(install ? R.drawable.ic_download : R.drawable.ic_notif_mac)
             .setContentTitle(getString(install ? R.string.service_installing_title : R.string.service_running_title, name != null ? name : "Mac"))
             .setContentIntent(open)
             .setOngoing(true)
             .build();
         try {
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(1, n);
+            }
         } catch (RuntimeException e) {
             android.util.Log.w("hayate", "startForeground: " + e);
             stopSelf();

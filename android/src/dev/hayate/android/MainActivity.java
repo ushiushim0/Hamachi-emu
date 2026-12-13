@@ -2,10 +2,12 @@ package dev.hayate.android;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Insets;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,19 +21,22 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collections;
 
 /**
  * A running Mac: its display kept at its screen's shape in the middle of the window (and
  * dynamically resized to follow rotation, folding/unfolding, or multi-window resizing when
  * adaptive display is enabled), touch and keys going to it ({@link MacView}), a boot panel until
- * macOS draws, and the session's buttons in the corner.
+ * macOS draws, and a floating obsidian control dock in the bottom-right corner.
  *
  * <p>This activity runs in its own process (":vm"), one Mac per process, kept in the foreground by
  * {@link MacService}; Back goes home and leaves the Mac running.
@@ -48,9 +53,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private FrameLayout root;
     private MacView display;
+    private ImageView bootImage;
+    private android.graphics.Bitmap bootBmp;
+    private java.nio.ByteBuffer bootBuf;
+    private final int[] bootDims = new int[2];
     private KeyBar keyBar;
+    private LinearLayout controlDock;
     private LinearLayout bootPanel;
     private TextView bootTitle, bootLog;
+    private ProgressBar bootSpinner;
+    private ScrollView bootLogScroll;
+    private TextView bootHomeBtn;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Machines.Mac mac;
     private long startedAt;
@@ -67,8 +80,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         WindowManager.LayoutParams wl = getWindow().getAttributes();
         wl.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         getWindow().setAttributes(wl);
-        getWindow().setStatusBarColor(0xff000000);
-        getWindow().setNavigationBarColor(0xff000000);
+        Ui.styleWindow(this, 0xff000000);
+
         root = new FrameLayout(this) {
             @Override
             protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -84,58 +97,93 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         display.onKeyboard = () -> display.toggleKeyboard();
         root.addView(display, new FrameLayout.LayoutParams(macW, macH, Gravity.CENTER));
 
+        bootImage = new ImageView(this);
+        bootImage.setBackgroundColor(0xff000000);
+        bootImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        bootImage.setVisibility(View.GONE);
+        root.addView(bootImage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         bootPanel = new LinearLayout(this);
         bootPanel.setOrientation(LinearLayout.VERTICAL);
         bootPanel.setGravity(Gravity.CENTER_HORIZONTAL);
         bootPanel.setPadding(Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 24));
-        bootTitle = Ui.text(this, "", 20, Ui.TEXT);
+        bootTitle = Ui.tnum(Ui.text(this, "", 19, Ui.TEXT));
         bootTitle.setTypeface(Typeface.DEFAULT_BOLD);
         bootTitle.setGravity(Gravity.CENTER);
         bootPanel.addView(bootTitle);
-        ProgressBar spin = new ProgressBar(this);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
+
+        bootSpinner = new ProgressBar(this);
+        bootSpinner.setIndeterminateTintList(ColorStateList.valueOf(Ui.PRIMARY_BG));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
         sp.topMargin = Ui.dp(this, 16);
-        sp.bottomMargin = Ui.dp(this, 12);
-        bootPanel.addView(spin, sp);
-        TextView logToggle = Ui.text(this, getString(R.string.boot_show_log), 14, Ui.ACCENT);
-        logToggle.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+        sp.bottomMargin = Ui.dp(this, 14);
+        bootPanel.addView(bootSpinner, sp);
+
+        TextView logToggle = Ui.pill(this, getString(R.string.boot_show_log), false, null);
+        logToggle.setTextSize(13);
+        logToggle.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
         logToggle.setOnClickListener(v -> {
             showLog = !showLog;
             logToggle.setText(showLog ? R.string.boot_hide_log : R.string.boot_show_log);
-            bootLog.setVisibility(showLog ? View.VISIBLE : View.GONE);
+            bootLogScroll.setVisibility(showLog ? View.VISIBLE : View.GONE);
         });
-        bootPanel.addView(logToggle);
-        bootLog = Ui.text(this, "", 10, 0xffb0b0b0);
+        bootPanel.addView(logToggle, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        bootLogScroll = new ScrollView(this);
+        bootLogScroll.setBackgroundColor(0xeb141418);
+        bootLogScroll.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        bootLogScroll.setVisibility(View.GONE);
+        bootLog = Ui.text(this, "", 10.5f, 0xffc6d0e0);
         bootLog.setTypeface(Typeface.MONOSPACE);
-        bootLog.setGravity(Gravity.BOTTOM);
-        bootLog.setMaxLines(30);
-        bootLog.setVisibility(View.GONE);
-        bootPanel.addView(bootLog, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(bootPanel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        bootLog.setLineSpacing(0, 1.15f);
+        bootLogScroll.addView(bootLog, new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 220));
+        blp.topMargin = Ui.dp(this, 14);
+        bootPanel.addView(bootLogScroll, blp);
+
+        FrameLayout.LayoutParams bpp = new FrameLayout.LayoutParams(
+            Math.min(Ui.dp(this, 560), getResources().getDisplayMetrics().widthPixels),
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        root.addView(bootPanel, bpp);
 
         keyBar = new KeyBar(this);
         keyBar.setVisibility(View.GONE);
-        root.addView(keyBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
-        View kb = cornerButton("⌨", getString(R.string.menu_keyboard), v -> display.toggleKeyboard());
-        View more = cornerButton("⋯", getString(R.string.menu_button), v -> menu());
-        root.addView(kb, cornerPlace(1));
-        root.addView(more, cornerPlace(0));
+        keyBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateFloatingOffsets());
+        root.addView(keyBar, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        controlDock = buildControlDock();
+        FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+        int margin = Ui.dp(this, 14);
+        dockLp.setMargins(margin, margin, margin, margin);
+        root.addView(controlDock, dockLp);
+
         floating.add(keyBar);
-        floating.add(kb);
-        floating.add(more);
+        floating.add(controlDock);
+
         // The soft keyboard goes over the display, which keeps its size (resizing it as the keyboard
-        // comes and goes was slow); the key bar and the corner buttons ride above the keyboard. The
-        // menu's "Fit screen" puts the display above the keyboard when wanted.
+        // comes and goes was slow); the key bar and the control dock ride above the keyboard.
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        // The keyboard's insets reach the views only when the window does not fit itself to them (with
-        // it fitting, adjustNothing ate them, and nothing above moved).
         getWindow().setDecorFitsSystemWindows(false);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int ime = insets.isVisible(WindowInsets.Type.ime()) ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
             if (ime != imeBottom) {
                 imeBottom = ime;
-                for (View f : floating) f.setTranslationY(-ime);
+                updateFloatingOffsets();
                 root.post(this::panAboveKeyboard);
+            }
+            Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+            FrameLayout.LayoutParams dp = (FrameLayout.LayoutParams) controlDock.getLayoutParams();
+            int rightMargin = Ui.dp(this, 14) + cut.right;
+            int bottomMargin = Ui.dp(this, 14) + cut.bottom;
+            if (dp.rightMargin != rightMargin || dp.bottomMargin != bottomMargin) {
+                dp.rightMargin = rightMargin;
+                dp.bottomMargin = bottomMargin;
+                controlDock.setLayoutParams(dp);
             }
             return insets;
         });
@@ -144,6 +192,45 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         hideBars();
         requestMicPermissionIfNeeded();
         start();
+    }
+
+    /** Flat sharp translucent floating dock for keyboard & session menu icons. */
+    private LinearLayout buildControlDock() {
+        LinearLayout dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setBackgroundColor(0xe6151519);
+        dock.setElevation(Ui.dp(this, 4));
+        dock.setFocusable(false);
+
+        dock.addView(dockButton(R.drawable.ic_keyboard, getString(R.string.menu_keyboard), v -> display.toggleKeyboard()));
+
+        View div = new View(this);
+        div.setBackgroundColor(Ui.BORDER);
+        dock.addView(div, new LinearLayout.LayoutParams(1, Ui.dp(this, 20)));
+
+        dock.addView(dockButton(R.drawable.ic_menu, getString(R.string.menu_button), v -> menu()));
+
+        // Prevent Android's right-edge back gesture from hijacking taps on the control dock.
+        dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r > l && b > t) {
+                v.setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, r - l, b - t)));
+            }
+        });
+        return dock;
+    }
+
+    private FrameLayout dockButton(int iconRes, String desc, View.OnClickListener click) {
+        FrameLayout btn = new FrameLayout(this);
+        int w = Ui.dp(this, 42), h = Ui.dp(this, 38);
+        btn.setLayoutParams(new LinearLayout.LayoutParams(w, h));
+        btn.setBackground(Ui.pressable(this));
+        btn.setContentDescription(desc);
+        btn.setFocusable(false);
+        ImageView iv = Ui.icon(this, iconRes, 18, Ui.TEXT);
+        btn.addView(iv, new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
+        btn.setOnClickListener(click);
+        return btn;
     }
 
     private void requestMicPermissionIfNeeded() {
@@ -198,33 +285,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (root != null) root.requestLayout();
     }
 
-    /** A small, faint round button in the bottom corner. */
-    private TextView cornerButton(String glyph, String what, View.OnClickListener click) {
-        TextView b = new TextView(this);
-        b.setText(glyph);
-        b.setTextSize(20);
-        b.setTextColor(0xffffffff);
-        b.setGravity(Gravity.CENTER);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        bg.setColor(0x80333333);
-        b.setBackground(bg);
-        b.setAlpha(0.75f);
-        b.setContentDescription(what);
-        b.setFocusable(false); // keys stay with the display
-        b.setOnClickListener(v -> {
-            KeyBar.flash(v);
-            click.onClick(v);
-        });
-        return b;
-    }
-
-    /** The {@code i}th corner button's place, counted from the right. */
-    private FrameLayout.LayoutParams cornerPlace(int i) {
-        int size = Ui.dp(this, 42), margin = size / 4;
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.END);
-        p.setMargins(margin, margin, margin + i * (size + margin), margin);
-        return p;
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (Native.running()) {
+            Native.trimMemory(level);
+        }
     }
 
     /**
@@ -271,12 +337,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /**
      * The menu's "Fit screen": the display fitted to what is visible now (above the keyboard when it
      * is open, else the whole window), and with adaptive display on, the Mac's screen resized to that
-     * shape. Nothing else moves the display when the keyboard comes or goes.
+     * shape.
      */
     private void fitScreen() {
         fittedAboveIme = imeBottom;
         root.requestLayout();
-        root.post(this::panAboveKeyboard); /* fitted above it: no need to slide */
+        root.post(this::panAboveKeyboard);
         if (mac != null && mac.adaptiveDisplay && mac.screen != Machines.SCREEN_WIDE && Native.running()) {
             int w = root.getWidth(), h = root.getHeight() - fittedAboveIme
                 - (keyBar.getVisibility() == View.VISIBLE ? keyBar.getHeight() : 0);
@@ -307,7 +373,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Starts the Mac with its settings (the extras override them). */
     private void start() {
         mac = Machines.load(this, machineDir());
-        android.graphics.Rect bounds = getWindowManager().getCurrentWindowMetrics().getBounds();
+        Rect bounds = getWindowManager().getCurrentWindowMetrics().getBounds();
         lastWinW = bounds.width();
         lastWinH = bounds.height();
         int[] screen = Machines.screenSize(this, mac.screen, mac.adaptiveDisplay);
@@ -342,7 +408,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (Exception ignored) {
         }
         MacService.start(this, mac.name);
-        Native.setEnv("HAYATE_CPUS=" + mac.cpus); // the Mac's CPU cores (an intent's env below may still change it)
+        Native.setEnv("HAYATE_CPUS=" + mac.cpus);
+        Native.setEnv("HV_CURSOR_SCALE=" + mac.cursorScale);
         // Apply selected custom Vulkan driver (e.g. Mesa Turnip via libadrenotools), if configured.
         String drvEnv = GpuDrivers.envForDriver(this, mac.gpuDriverId);
         if (drvEnv != null) Native.setEnv(drvEnv);
@@ -374,14 +441,51 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (ended) return;
         int s = Native.state();
         long secs = (System.currentTimeMillis() - startedAt) / 1000;
+        long gpuFrames = 0;
         switch (s) {
             case Native.RUNNING:
-                if (Native.frames() > 0) {
+                gpuFrames = Native.gpuFrames();
+                if (gpuFrames > 0) {
+                    if (bootImage.getVisibility() != View.GONE) {
+                        bootImage.setVisibility(View.GONE);
+                        bootImage.setImageDrawable(null);
+                    }
+                    if (bootBmp != null) {
+                        bootBmp.recycle();
+                        bootBmp = null;
+                    }
+                    bootBuf = null;
                     bootPanel.setVisibility(View.GONE);
                 } else {
-                    bootPanel.setVisibility(View.VISIBLE);
-                    bootTitle.setText(getString(R.string.boot_starting, mac.name, secs));
-                    if (showLog) bootLog.setText(Native.console(30));
+                    boolean hasBoot = Native.bootFrame(bootDims, null);
+                    if (hasBoot && bootDims[0] > 0 && bootDims[1] > 0) {
+                        int need = bootDims[0] * bootDims[1] * 4;
+                        if (bootBuf == null || bootBuf.capacity() < need) {
+                            bootBuf = java.nio.ByteBuffer.allocateDirect(need);
+                        }
+                        if (bootBmp == null || bootBmp.getWidth() != bootDims[0] || bootBmp.getHeight() != bootDims[1]) {
+                            if (bootBmp != null) bootBmp.recycle();
+                            bootBmp = android.graphics.Bitmap.createBitmap(bootDims[0], bootDims[1], android.graphics.Bitmap.Config.ARGB_8888);
+                        }
+                        if (Native.bootFrame(bootDims, bootBuf)) {
+                            bootBuf.rewind();
+                            bootBmp.copyPixelsFromBuffer(bootBuf);
+                            bootImage.setImageBitmap(bootBmp);
+                            bootImage.setVisibility(View.VISIBLE);
+                            bootImage.invalidate();
+                            if (!showLog) bootPanel.setVisibility(View.GONE);
+                        }
+                    } else {
+                        bootPanel.setVisibility(View.VISIBLE);
+                    }
+                    if (bootPanel.getVisibility() == View.VISIBLE || showLog) {
+                        bootPanel.setVisibility(View.VISIBLE);
+                        bootTitle.setText(getString(R.string.boot_starting, mac.name, secs));
+                        if (showLog) {
+                            bootLog.setText(Native.console(40));
+                            bootLogScroll.post(() -> bootLogScroll.fullScroll(View.FOCUS_DOWN));
+                        }
+                    }
                 }
                 break;
             case Native.RESET:
@@ -397,7 +501,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 break;
         }
         main.removeCallbacks(tick);
-        main.postDelayed(tick, 500);
+        main.postDelayed(tick, gpuFrames > 0 ? 500 : 150);
     }
 
     private final Runnable tick = this::showState;
@@ -409,11 +513,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Machines.runningFile(this).delete();
         bootPanel.setVisibility(View.VISIBLE);
         bootTitle.setText(why);
-        bootPanel.getChildAt(1).setVisibility(View.GONE);
-        TextView home = Ui.pill(this, getString(R.string.boot_go_home), true, v -> goHome(true));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Ui.dp(this, 16);
-        bootPanel.addView(home, 2, lp);
+        bootSpinner.setVisibility(View.GONE);
+        if (bootHomeBtn == null) {
+            bootHomeBtn = Ui.pill(this, R.drawable.ic_home, getString(R.string.boot_go_home), true, v -> goHome(true));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.dp(this, 16);
+            bootPanel.addView(bootHomeBtn, 2, lp);
+        }
     }
 
     /**
@@ -461,9 +568,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         goHome(ended); // a running Mac keeps running; Home's "Open" comes back to it
     }
 
+    private void updateFloatingOffsets() {
+        keyBar.setTranslationY(-imeBottom);
+        int kbH = keyBar.getVisibility() == View.VISIBLE ? keyBar.getHeight() : 0;
+        controlDock.setTranslationY(-(imeBottom + kbH));
+    }
+
     private void setKeyBar(boolean on) {
         keyBar.setVisibility(on ? View.VISIBLE : View.GONE);
         root.requestLayout();
+        root.post(this::updateFloatingOffsets);
     }
 
     private SessionMenu sessionMenu;
@@ -475,8 +589,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         String name = mac != null ? mac.name : "Mac";
-        String touch = getString(display.mode == Machines.TOUCH_DIRECT ? R.string.touch_direct : R.string.touch_trackpad);
-        sessionMenu.show(name, startedAt, !ended && Native.running(), touch, new SessionMenu.Actions() {
+        sessionMenu.show(name, startedAt, !ended && Native.running(), display.mode, new SessionMenu.Actions() {
             @Override
             public void keyboard() {
                 display.toggleKeyboard();
@@ -494,13 +607,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
             @Override
             public void touchMode() {
-                display.mode = display.mode == Machines.TOUCH_DIRECT ? Machines.TOUCH_TRACKPAD : Machines.TOUCH_DIRECT;
+                if (display.mode == Machines.TOUCH_DIRECT) display.mode = Machines.TOUCH_NATIVE;
+                else if (display.mode == Machines.TOUCH_NATIVE) display.mode = Machines.TOUCH_TRACKPAD;
+                else display.mode = Machines.TOUCH_DIRECT;
                 if (mac != null) {
                     mac.touch = display.mode;
                     Machines.save(MainActivity.this, mac);
                 }
                 android.widget.Toast.makeText(MainActivity.this,
-                    display.mode == Machines.TOUCH_DIRECT ? R.string.touch_direct : R.string.touch_trackpad,
+                    Machines.touchLabelRes(display.mode),
                     android.widget.Toast.LENGTH_SHORT).show();
             }
 
@@ -523,15 +638,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
             @Override
             public void forceStop() {
-                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle(getString(R.string.dialog_force_stop_title, name))
-                    .setMessage(R.string.dialog_force_stop_message)
-                    .setPositiveButton(R.string.menu_force_stop, (d, w) -> {
+                Ui.dialog(MainActivity.this,
+                    getString(R.string.dialog_force_stop_title, name),
+                    getString(R.string.dialog_force_stop_message),
+                    getString(R.string.menu_force_stop), Ui.BAD, () -> {
                         Machines.runningFile(MainActivity.this).delete();
                         goHome(true);
-                    })
-                    .setNegativeButton(R.string.dialog_cancel, null)
-                    .show();
+                    },
+                    getString(R.string.dialog_cancel));
             }
         });
     }
@@ -556,7 +670,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     Keys.chord(code);
                 }
             }
-            String knob = in.getStringExtra("knob"); // "HV_NAME=value": an engine knob changed while running (test builds; flushes the JIT)
+            String knob = in.getStringExtra("knob");
             if (knob != null && knob.indexOf('=') > 0) {
                 try {
                     int r = Native.knob(knob.substring(0, knob.indexOf('=')), Integer.parseInt(knob.substring(knob.indexOf('=') + 1).trim()));
@@ -564,11 +678,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 } catch (NumberFormatException ignored) {
                 }
             }
-            if (in.hasExtra("px")) display.pointerAt(in.getIntExtra("px", 0), in.getIntExtra("py", 0)); // test builds
-            if (in.hasExtra("ime")) { // show or hide the soft keyboard, as its button does (test builds)
+            if (in.hasExtra("px")) display.pointerAt(in.getIntExtra("px", 0), in.getIntExtra("py", 0));
+            if (in.hasExtra("ime")) {
                 if (in.getBooleanExtra("ime", true) != display.keyboardShown()) display.toggleKeyboard();
             }
-            String text = in.getStringExtra("text"); // typed as the on-screen keyboard types (test builds)
+            String text = in.getStringExtra("text");
             if (text != null) for (int i = 0; i < text.length(); i++) Keys.type(text.charAt(i));
             String keys = in.getStringExtra("keys");
             if (keys != null) {
@@ -642,6 +756,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Keys.endShiftRun();
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) Native.key(code, true);
         else if (e.getAction() == KeyEvent.ACTION_UP) Native.key(code, false);
-        return true; // repeats: the Mac repeats on its own
+        return true;
     }
 }
