@@ -18,7 +18,7 @@ use metal2vulkan::pipeline::{
     VertexAttributeDescriptor, VertexBufferLayoutDescriptor, VertexDescriptor,
 };
 use metal2vulkan_runtime::{
-    IoSurfacePlane, IoSurfaceYCbCr,
+    IoSurfacePlane, IoSurfaceYCbCr, SurfaceYCbCrMatrix,
     Buffer, ComputePipelineState, DepthStencilState, Device, Fence, Function, Heap, HeapDescriptor, HeapType, HostMemory,
     PipelineOptions, RenderPipelineState, ResourceOptions, SamplerState, Texture, TextureDescriptor,
 };
@@ -42,6 +42,8 @@ pub enum Made {
     Sampler(SamplerState),
     DepthStencil(DepthStencilState),
     Heap(Heap),
+    /// Heap not yet materialized on Vulkan until a heap buffer or `info 463` needs it.
+    LazyHeap(u64),
     Fence(Fence),
     /// Not made: a kind this replayer does not make yet, or one that failed (said once).
     Nothing,
@@ -83,6 +85,15 @@ pub struct Object {
     /// A plain buffer's guest pages as last synced with its copy ([`guest_hash`]), or `None` when
     /// the GPU copy was modified outside `copy_in` (e.g. `write_guest` or `remap`) and must resync.
     pub synced: Option<u64>,
+    /// Bumped whenever [`Object::copy_out`] writes GPU output back to guest pages.
+    pub copy_out_gen: u64,
+    /// Consecutive execs where guest pages did not change, and when the last hash ran.
+    pub quiet: u32,
+    pub checked: Option<std::time::Instant>,
+    /// Cached linear textures (`tag 9 | 0x37`) over this plain buffer: `(offset, row, descriptor, texture)`.
+    pub linear_textures: Vec<(u64, u64, TextureDescriptor, Texture)>,
+    /// Consecutive execs where guest pages changed (used to fuse hash + copy into one pass).
+    pub hot: u8,
     /// A pipeline's label (HV_PVG_PASSDUMP's index).
     pub label: Option<String>,
     /// A render pipeline's colors it writes (a write mask with a channel), a bit per index.
@@ -118,6 +129,11 @@ impl Object {
             heap_whole: None,
             surface: None,
             synced: None,
+            copy_out_gen: 0,
+            quiet: 0,
+            checked: None,
+            linear_textures: Vec::new(),
+            hot: 0,
             label: None,
             color_writes: None,
             color_bound: None,
@@ -127,16 +143,60 @@ impl Object {
 
     /// Checks whether a plain buffer's guest pages differ from its GPU copy, returning the new
     /// fingerprint when a copy is needed.
-    pub fn needs_copy_in(&self) -> Option<u64> {
+    pub fn needs_copy_in(&mut self) -> Option<u64> {
+        self.needs_copy_in_flagged(true)
+    }
+
+    /// [`Object::needs_copy_in`], backing off repeated hashes of large static buffers when
+    /// `!guest_wrote` (the exec's resource flags did not mark the buffer as CPU-written).
+    pub fn needs_copy_in_flagged(&mut self, guest_wrote: bool) -> Option<u64> {
         if let (true, Some(b), Some(m)) = (self.plain_buffer, &self.guest_copy, &self.mapping) {
             if is_copy(b, m) {
+                static NO_QUIET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+                let no_quiet = *NO_QUIET.get_or_init(|| env_on!("HV_PVG_NO_QUIET"));
+                if !no_quiet && !guest_wrote && self.synced.is_some() && self.quiet >= 16 && m.len >= (512 << 10) {
+                    let quiet_ms = if m.len >= (4 << 20) { 60 } else { 30 };
+                    if self.checked.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(quiet_ms)) {
+                        return None;
+                    }
+                }
                 let h = guest_hash(m);
+                self.checked = Some(std::time::Instant::now());
                 if self.synced != Some(h) {
+                    self.quiet = 0;
+                    self.hot = self.hot.saturating_add(1);
                     return Some(h);
                 }
+                self.quiet = self.quiet.saturating_add(1);
+                self.hot = 0;
             }
         }
         None
+    }
+
+    /// True when this plain buffer is a CPU-written streaming buffer that changed on recent execs,
+    /// so copying + hashing in a single pass saves a full memory read pass.
+    pub fn is_hot_copy(&self) -> bool {
+        self.hot >= 2
+            && self.copy_out_gen == 0
+            && self.plain_buffer
+            && matches!((&self.guest_copy, &self.mapping), (Some(b), Some(m)) if is_copy(b, m))
+    }
+
+    /// Single-pass fused copy + fingerprint for hot CPU-written plain buffers (caller must wait on
+    /// any in-flight GPU work using this buffer first).
+    pub fn sync_hot_copy_in(&mut self) {
+        if let (true, Some(b), Some(m)) = (self.plain_buffer, &self.guest_copy, &self.mapping) {
+            if let Some(h) = copy_in_fingerprinted(b, m) {
+                if self.synced != Some(h) {
+                    note_change(m.len);
+                    self.synced = Some(h);
+                    self.hot = self.hot.saturating_add(1);
+                } else {
+                    self.hot = 0;
+                }
+            }
+        }
     }
 
     /// Completes a `copy_in` whose fingerprint `h` was returned by [`Object::needs_copy_in`].
@@ -165,6 +225,8 @@ impl Object {
         if let (Some(b), Some(m)) = (&self.guest_copy, &self.mapping) {
             if let Some(h) = copy_out(b, m) {
                 self.synced = Some(h);
+                self.quiet = 0;
+                self.copy_out_gen = self.copy_out_gen.wrapping_add(1);
             }
         }
     }
@@ -181,23 +243,44 @@ impl Surface {
     /// Checks whether the guest's pages changed since the last sync, returning the new fingerprint
     /// when a copy into `self.buffer` is needed.
     pub fn needs_copy_in(&mut self) -> Option<u64> {
+        self.needs_copy_in_flagged(false)
+    }
+
+    pub fn needs_copy_in_flagged(&mut self, guest_wrote: bool) -> Option<u64> {
         if self.scanout && !scanout_sync() {
             return None;
         }
-        // A big surface the GPU draws, or a multi-plane one (a YCbCr wallpaper), whose pages the CPU
-        // left alone the last 8 times they were looked at (a window server's own buffers, not an
-        // app's drawing, nor a playing video's frames): looked at again at most every 100 ms, so a
-        // CPU write there shows within that.
+        // Back off repeated hashing of large surfaces whose guest pages haven't changed across
+        // consecutive frames (GPU-drawn surfaces, multi-plane wallpapers, and static CPU-drawn
+        // app windows). Any detected change or explicit guest-write flag checks immediately.
         const QUIET_BYTES: usize = 1 << 20;
+        const STATIC_CPU_BYTES: usize = 256 << 10;
         static NO_QUIET: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let no_quiet = *NO_QUIET.get_or_init(|| env_on!("HV_PVG_NO_QUIET"));
-        if !no_quiet && !self.scanout && (self.gpu_drawn || self.planes.len() >= 2) && self.quiet >= 8 && self.mapping.len >= QUIET_BYTES && self.checked.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(100)) {
-            return None;
+        if !no_quiet && !guest_wrote && !self.scanout {
+            let backoff_ms = if (self.gpu_drawn || self.planes.len() >= 2) && self.quiet >= 8 && self.mapping.len >= QUIET_BYTES {
+                Some(if self.gpu_drawn && self.mapping.len >= (4 << 20) { 250 } else { 100 })
+            } else if !self.gpu_drawn && self.planes.is_empty() && self.quiet >= 16 && self.mapping.len >= STATIC_CPU_BYTES {
+                Some(50)
+            } else {
+                None
+            };
+            if let Some(quiet_ms) = backoff_ms {
+                if self.checked.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(quiet_ms)) {
+                    return None;
+                }
+            }
         }
         if is_copy(&self.buffer, &self.mapping) {
             let h = guest_hash(&self.mapping);
             self.checked = Some(std::time::Instant::now());
-            self.quiet = if h == self.synced { self.quiet.saturating_add(1) } else { 0 };
+            if h == self.synced {
+                self.quiet = self.quiet.saturating_add(1);
+                self.hot = 0;
+            } else {
+                self.quiet = 0;
+                self.hot = self.hot.saturating_add(1);
+            }
             if self.quiet == 8 && self.mapping.len >= 8 << 20 {
                 eprintln!("hengevm: pvg-vk: quiet surface {}x{} {:08x} row {} drawn by the GPU {}", self.width, self.height, self.fourcc, self.row, self.gpu_drawn);
             }
@@ -206,6 +289,41 @@ impl Surface {
             }
         }
         None
+    }
+
+    /// True when this CPU-written surface (e.g. active video decode plane or animating window)
+    /// changed on consecutive frames and benefits from fused single-pass copy + hash.
+    pub fn is_hot_copy(&self) -> bool {
+        !(self.scanout && !scanout_sync())
+            && !self.gpu_drawn
+            && self.hot >= 2
+            && is_copy(&self.buffer, &self.mapping)
+    }
+
+    /// Single-pass fused copy + fingerprint for hot CPU-written surfaces (caller must wait on any
+    /// in-flight GPU work using this surface first).
+    pub fn sync_hot_copy_in(&mut self) {
+        if self.scanout && !scanout_sync() {
+            return;
+        }
+        if let Some(h) = copy_in_fingerprinted(&self.buffer, &self.mapping) {
+            self.checked = Some(std::time::Instant::now());
+            if h != self.synced {
+                note_change(self.mapping.len);
+                self.synced = h;
+                self.quiet = 0;
+                self.hot = self.hot.saturating_add(1);
+                if !self.planes.is_empty() {
+                    self.changes += 1;
+                    if matches!(self.changes, 20 | 60 | 150) {
+                        dump_frame(self, "cpu", self.changes);
+                    }
+                }
+            } else {
+                self.hot = 0;
+                self.quiet = self.quiet.saturating_add(1);
+            }
+        }
     }
 
     /// Completes a surface `copy_in` whose fingerprint `h` was returned by [`Surface::needs_copy_in`].
@@ -237,6 +355,7 @@ impl Surface {
         if let Some(h) = copy_out(&self.buffer, &self.mapping) {
             self.synced = h;
             self.gpu_drawn = true;
+            self.copy_out_gen = self.copy_out_gen.wrapping_add(1);
         }
     }
 
@@ -338,8 +457,137 @@ pub fn guest_hash(m: &Mapping) -> u64 {
     h
 }
 
+/// Runs `0..n_chunks` in parallel across the calling thread and a persistent 3-worker pool.
+pub(crate) fn parallel_for_chunks<F>(n_chunks: usize, f: F)
+where
+    F: Fn(usize) + Sync,
+{
+    use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+    use std::sync::{Condvar, Mutex, OnceLock};
+
+    if n_chunks <= 1 {
+        if n_chunks == 1 {
+            f(0);
+        }
+        return;
+    }
+
+    struct ActiveJob {
+        func: AtomicPtr<()>,
+        call: AtomicUsize,
+        n_chunks: AtomicUsize,
+        next: AtomicUsize,
+        pending: AtomicUsize,
+    }
+
+    struct Pool {
+        job: ActiveJob,
+        wake_mu: Mutex<u64>,
+        wake_cv: Condvar,
+        done_mu: Mutex<()>,
+        done_cv: Condvar,
+    }
+
+    unsafe fn invoke<F: Fn(usize) + Sync>(ptr: *const (), idx: usize) {
+        unsafe { (&*(ptr as *const F))(idx) };
+    }
+
+    static POOL: OnceLock<&'static Pool> = OnceLock::new();
+    let pool = *POOL.get_or_init(|| {
+        let p: &'static Pool = Box::leak(Box::new(Pool {
+            job: ActiveJob {
+                func: AtomicPtr::new(std::ptr::null_mut()),
+                call: AtomicUsize::new(0),
+                n_chunks: AtomicUsize::new(0),
+                next: AtomicUsize::new(0),
+                pending: AtomicUsize::new(0),
+            },
+            wake_mu: Mutex::new(0),
+            wake_cv: Condvar::new(),
+            done_mu: Mutex::new(()),
+            done_cv: Condvar::new(),
+        }));
+        for i in 0..3 {
+            let _ = std::thread::Builder::new().name(format!("hengevm.hash{i}")).spawn(move || {
+                let mut seen = 0u64;
+                loop {
+                    {
+                        let mut g = p.wake_mu.lock().unwrap();
+                        while *g == seen {
+                            g = p.wake_cv.wait(g).unwrap();
+                        }
+                        seen = *g;
+                    }
+                    let func = p.job.func.load(Ordering::Acquire) as *const ();
+                    let call_addr = p.job.call.load(Ordering::Acquire);
+                    let call: unsafe fn(*const (), usize) = unsafe { std::mem::transmute(call_addr) };
+                    let n = p.job.n_chunks.load(Ordering::Acquire);
+                    loop {
+                        let idx = p.job.next.fetch_add(1, Ordering::Relaxed);
+                        if idx >= n {
+                            break;
+                        }
+                        unsafe { call(func, idx) };
+                    }
+                    if p.job.pending.fetch_sub(1, Ordering::AcqRel) == 1 {
+                        let _d = p.done_mu.lock().unwrap();
+                        p.done_cv.notify_one();
+                    }
+                }
+            });
+        }
+        p
+    });
+
+    static CALL_LOCK: Mutex<()> = Mutex::new(());
+    let _guard = CALL_LOCK.lock().unwrap();
+
+    pool.job.func.store(std::ptr::from_ref(&f) as *mut (), Ordering::Release);
+    pool.job.call.store(invoke::<F> as *const () as usize, Ordering::Release);
+    pool.job.n_chunks.store(n_chunks, Ordering::Release);
+    pool.job.next.store(1, Ordering::Release);
+    pool.job.pending.store(3, Ordering::Release);
+    {
+        let mut g = pool.wake_mu.lock().unwrap();
+        *g = g.wrapping_add(1);
+    }
+    pool.wake_cv.notify_all();
+
+    f(0);
+    loop {
+        let idx = pool.job.next.fetch_add(1, Ordering::Relaxed);
+        if idx >= n_chunks {
+            break;
+        }
+        f(idx);
+    }
+    if pool.job.pending.load(Ordering::Acquire) != 0 {
+        let mut d = pool.done_mu.lock().unwrap();
+        while pool.job.pending.load(Ordering::Acquire) != 0 {
+            d = pool.done_cv.wait(d).unwrap();
+        }
+    }
+}
+
 fn guest_hash_of(m: &Mapping) -> u64 {
     if m.gathered() {
+        if m.pages.len() >= GATHERED_PARALLEL_PAGES {
+            let pages_addr = m.pages.as_ptr() as usize;
+            let n_pages = m.pages.len();
+            let mut prints = vec![0u64; n_pages];
+            let band = n_pages.div_ceil(PARTS);
+            let bands: Vec<(usize, usize)> = prints.chunks_mut(band).map(|s| (s.as_mut_ptr() as usize, s.len())).collect();
+            parallel_for_chunks(bands.len(), |c| {
+                let start = c * band;
+                let (dst_addr, len) = bands[c];
+                let pages = unsafe { std::slice::from_raw_parts(pages_addr as *const Option<*mut u8>, n_pages) };
+                let dst = unsafe { std::slice::from_raw_parts_mut(dst_addr as *mut u64, len) };
+                for (j, p) in pages[start..start + len].iter().enumerate() {
+                    dst[j] = page_print(*p);
+                }
+            });
+            return combine(prints.into_iter());
+        }
         return combine(m.pages.iter().map(|p| page_print(*p)));
     }
     fingerprint(unsafe { std::slice::from_raw_parts(m.base.as_ptr(), m.len) })
@@ -352,18 +600,53 @@ fn page_print(p: Option<*mut u8>) -> u64 {
 
 /// Objects at least this big are fingerprinted (and copied back) by `PARTS` threads at once.
 const PARALLEL_BYTES: usize = 4 << 20;
+const GATHERED_PARALLEL_PAGES: usize = 128; // 2 MB: avoid waking 3 workers on small video/UI buffers
 const PARTS: usize = 4;
 
-/// One part's fingerprint: eight lanes, each rotated and added to word by word (order matters, so
-/// moved content changes it), then the tail and the length. Memory-bound on the Fold7 (30 GB/s on
-/// one core, where the old multiply-rotate hash ran at 22).
-///
-/// A lane's rotation comes round again every 64 of its words (4 KB of bytes), so the lanes are
-/// multiplied at the end of each 4 KB block: without it, a value the guest moved by a multiple of
-/// 4 KB (a ring of uniforms, the window server's per-frame transforms) left the fingerprint as it
-/// was, the copy was not filled again, and its draws read the old bytes (the copy-forward of the
-/// frame drew nothing: flicker and genie debris).
-fn fingerprint_part(bytes: &[u8]) -> u64 {
+/// ARMv8 CRC32C 4-lane hardware fingerprint (~5x fewer instructions than scalar on mobile ARM64).
+/// Mixes each 4 KB block index so content moved by a multiple of 4 KB always changes the digest.
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "crc")]
+unsafe fn fingerprint_part_crc(bytes: &[u8]) -> u64 {
+    use std::arch::aarch64::{__crc32cb, __crc32cd};
+    let words = unsafe { std::slice::from_raw_parts(bytes.as_ptr() as *const u64, bytes.len() / 8) };
+    let (mut c0, mut c1, mut c2, mut c3) = (0x1234_5678u32, 0x9abc_def0u32, 0x0fed_cba9u32, 0x8765_4321u32);
+    let mut block_idx = 0u64;
+    let mut blocks = words.chunks_exact(512);
+    for block in &mut blocks {
+        block_idx = block_idx.wrapping_add(1);
+        c0 = __crc32cd(c0, block_idx);
+        for q in block.chunks_exact(4) {
+            c0 = __crc32cd(c0, q[0]);
+            c1 = __crc32cd(c1, q[1]);
+            c2 = __crc32cd(c2, q[2]);
+            c3 = __crc32cd(c3, q[3]);
+        }
+    }
+    let mut fours = blocks.remainder().chunks_exact(4);
+    for q in &mut fours {
+        c0 = __crc32cd(c0, q[0]);
+        c1 = __crc32cd(c1, q[1]);
+        c2 = __crc32cd(c2, q[2]);
+        c3 = __crc32cd(c3, q[3]);
+    }
+    for (i, &w) in fours.remainder().iter().enumerate() {
+        match i {
+            0 => c0 = __crc32cd(c0, w),
+            1 => c1 = __crc32cd(c1, w),
+            _ => c2 = __crc32cd(c2, w),
+        }
+    }
+    for &b in &bytes[words.len() * 8..] {
+        c3 = __crc32cb(c3, b);
+    }
+    let lo = ((c1 as u64) << 32) | (c0 as u64);
+    let hi = ((c3 as u64) << 32) | (c2 as u64);
+    (lo ^ hi.rotate_left(17) ^ (bytes.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15))
+        .wrapping_mul(0xff51_afd7_ed55_8ccd)
+}
+
+fn fingerprint_part_scalar(bytes: &[u8]) -> u64 {
     let words = unsafe { std::slice::from_raw_parts(bytes.as_ptr() as *const u64, bytes.len() / 8) };
     let mut h = [0u64; 8];
     let mut blocks = words.chunks_exact(512);
@@ -396,6 +679,16 @@ fn fingerprint_part(bytes: &[u8]) -> u64 {
     out
 }
 
+fn fingerprint_part(bytes: &[u8]) -> u64 {
+    #[cfg(target_arch = "aarch64")]
+    {
+        if std::arch::is_aarch64_feature_detected!("crc") {
+            return unsafe { fingerprint_part_crc(bytes) };
+        }
+    }
+    fingerprint_part_scalar(bytes)
+}
+
 /// The parts of `len` bytes: one, or `PARTS` of whole 64-byte lines for a big object. The same
 /// length always splits the same way, so a fingerprint does not depend on how it was made.
 fn parts(len: usize) -> usize {
@@ -412,10 +705,14 @@ pub fn fingerprint(bytes: &[u8]) -> u64 {
     if n >= bytes.len() {
         return combine(std::iter::once(fingerprint_part(bytes)));
     }
-    std::thread::scope(|s| {
-        let hs: Vec<_> = bytes.chunks(n).map(|c| s.spawn(move || fingerprint_part(c))).collect();
-        combine(hs.into_iter().map(|h| h.join().unwrap()))
-    })
+    let chunks: Vec<&[u8]> = bytes.chunks(n).collect();
+    let mut hs = vec![0u64; chunks.len()];
+    let out_addr = hs.as_mut_ptr() as usize;
+    parallel_for_chunks(chunks.len(), |i| {
+        let h = fingerprint_part(chunks[i]);
+        unsafe { *((out_addr as *mut u64).add(i)) = h };
+    });
+    combine(hs.into_iter())
 }
 
 /// Copies `from` into `to` and fingerprints what was copied, in one pass (`fingerprint(to)` after).
@@ -425,19 +722,18 @@ fn copy_fingerprinted(from: &[u8], to: &mut [u8]) -> u64 {
         to.copy_from_slice(from);
         return combine(std::iter::once(fingerprint_part(to)));
     }
-    std::thread::scope(|s| {
-        let hs: Vec<_> = from
-            .chunks(n)
-            .zip(to.chunks_mut(n))
-            .map(|(f, t)| {
-                s.spawn(move || {
-                    t.copy_from_slice(f);
-                    fingerprint_part(t)
-                })
-            })
-            .collect();
-        combine(hs.into_iter().map(|h| h.join().unwrap()))
-    })
+    let in_chunks: Vec<&[u8]> = from.chunks(n).collect();
+    let out_chunks: Vec<(usize, usize)> = to.chunks_mut(n).map(|t| (t.as_mut_ptr() as usize, t.len())).collect();
+    let mut hs = vec![0u64; in_chunks.len()];
+    let hs_addr = hs.as_mut_ptr() as usize;
+    parallel_for_chunks(in_chunks.len(), |i| {
+        let (addr, len) = out_chunks[i];
+        let t = unsafe { std::slice::from_raw_parts_mut(addr as *mut u8, len) };
+        t.copy_from_slice(in_chunks[i]);
+        let h = fingerprint_part(t);
+        unsafe { *((hs_addr as *mut u64).add(i)) = h };
+    });
+    combine(hs.into_iter())
 }
 
 /// A display surface: its pages (from its descriptor's page list) as one buffer.
@@ -465,13 +761,20 @@ pub struct Surface {
     pub watch: u64,
     /// A texture over it as the display reads it (RGBA16Float), made at its first present.
     pub present_texture: Option<Texture>,
+    /// Cached textures created over this surface's planes: `(plane, descriptor, texture)`.
+    /// Reusing these across transient guest `ref` IDs avoids recreating thousands of `VkImage`s
+    /// and lets WindowServer, app renderers, and `frame_rgba8` share the same shadow image.
+    pub textures: Vec<(usize, TextureDescriptor, Texture)>,
     /// Its pages' host addresses (HV_PVG_TRACE's sharers).
     pub page_ptrs: Vec<usize>,
     /// An exec drew into it (its copy went back to the guest's pages).
     pub gpu_drawn: bool,
     /// Checks for the CPU's writes in a row that found none, and when the last ran.
     pub quiet: u32,
+    pub hot: u8,
     pub checked: Option<std::time::Instant>,
+    /// Bumped whenever [`Surface::copy_out`] writes GPU output back to guest pages.
+    pub copy_out_gen: u64,
 }
 
 /// One plane of a multi-plane surface: its bytes from `offset` past the surface's first byte, rows
@@ -501,15 +804,16 @@ pub struct Stats {
 }
 
 pub struct Objects {
-    /// Debugging (`pvg-nearest`): a pixel-coordinate sampler that filters linearly, by its ref,
+    /// Debugging (`pvg-nearest`): a pixel-coordinate sampler that filters linearly, by `(task, ref)`,
     /// made again with nearest filtering.
-    pub pixel_nearest: HashMap<u32, SamplerState>,
+    pub pixel_nearest: HashMap<(u32, u32), SamplerState>,
     pub lite: Lite,
     device: Device,
     tasks: HashMap<u32, HashMap<u32, Object>>,
     pub surfaces: HashMap<u64, Surface>,
     complaints: BTreeSet<String>,
     pub stats: Stats,
+    scratch_pages: Vec<u32>,
     /// Functions released (or replaced) under a ref, newest last, a few each: macOS 27 releases a
     /// pipeline's functions once it is made and makes others under the same refs, while the
     /// replay makes the pipeline only at its first use, so its refs may name other functions by then.
@@ -657,6 +961,7 @@ fn buffer_over(device: &Device, m: &std::sync::Arc<Mapping>) -> Result<Buffer, S
         return Ok(b);
     }
     let b = device.new_buffer(m.len as u64, ResourceOptions::shared()).map_err(|e| format!("buffer for guest pages ({} KB): {e}", m.len >> 10))?;
+    b.enable_explicit_cpu_writes();
     copy_in(&b, m);
     Ok(b)
 }
@@ -673,10 +978,113 @@ pub fn copy_in(b: &Buffer, m: &Mapping) {
     spent(&COPY_IN_NS, t);
 }
 
+/// Copies guest pages into their GPU copy and computes the exact same fingerprint as [`guest_hash`]
+/// in a single pass (reading each guest page once while hot in L1).
+pub fn copy_in_fingerprinted(b: &Buffer, m: &Mapping) -> Option<u64> {
+    let p = b.contents().filter(|_| is_copy(b, m))?;
+    HASH_SIZES[size_class(m.len)].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    HASH_BYTES.fetch_add(m.len as u64, std::sync::atomic::Ordering::Relaxed);
+    let t = std::time::Instant::now();
+    let n = (b.length() as usize).min(m.len);
+    let h = if m.gathered() {
+        let n_pages = m.pages.len();
+        if n_pages >= GATHERED_PARALLEL_PAGES {
+            let pages_addr = m.pages.as_ptr() as usize;
+            let base_to = p.as_ptr() as usize;
+            let mut prints = vec![0u64; n_pages];
+            let band = n_pages.div_ceil(PARTS);
+            let bands: Vec<(usize, usize)> = prints.chunks_mut(band).map(|s| (s.as_mut_ptr() as usize, s.len())).collect();
+            parallel_for_chunks(bands.len(), |c| {
+                let s = c * band;
+                let (dst_addr, len) = bands[c];
+                let pages = unsafe { std::slice::from_raw_parts(pages_addr as *const Option<*mut u8>, n_pages) };
+                let dst = unsafe { std::slice::from_raw_parts_mut(dst_addr as *mut u64, len) };
+                for j in 0..len {
+                    let i = s + j;
+                    let at = i * PAGE;
+                    let k = PAGE.min(n.saturating_sub(at));
+                    let to = unsafe { (base_to as *mut u8).add(at) };
+                    dst[j] = match pages[i] {
+                        Some(from) => {
+                            if k > 0 {
+                                unsafe { std::ptr::copy_nonoverlapping(from, to, k) };
+                            }
+                            fingerprint_part(unsafe { std::slice::from_raw_parts(from, PAGE) })
+                        }
+                        None => {
+                            if k > 0 {
+                                unsafe { std::ptr::write_bytes(to, 0, k) };
+                            }
+                            0x5eed
+                        }
+                    };
+                }
+            });
+            combine(prints.into_iter())
+        } else {
+            let mut prints = Vec::with_capacity(n_pages);
+            for (i, page) in m.pages.iter().enumerate() {
+                let at = i * PAGE;
+                let k = PAGE.min(n.saturating_sub(at));
+                let to = unsafe { p.as_ptr().add(at) };
+                let h = match *page {
+                    Some(from) => {
+                        if k > 0 {
+                            unsafe { std::ptr::copy_nonoverlapping(from, to, k) };
+                        }
+                        fingerprint_part(unsafe { std::slice::from_raw_parts(from, PAGE) })
+                    }
+                    None => {
+                        if k > 0 {
+                            unsafe { std::ptr::write_bytes(to, 0, k) };
+                        }
+                        0x5eed
+                    }
+                };
+                prints.push(h);
+            }
+            combine(prints.into_iter())
+        }
+    } else {
+        let from = unsafe { std::slice::from_raw_parts(m.as_mut_ptr(), n) };
+        let to = unsafe { std::slice::from_raw_parts_mut(p.as_ptr(), n) };
+        to.copy_from_slice(from);
+        let h = guest_hash_of(m);
+        h
+    };
+    b.note_cpu_write();
+    spent(&COPY_IN_NS, t);
+    Some(h)
+}
+
 fn copy_in_of(b: &Buffer, m: &Mapping) {
     if let Some(p) = b.contents().filter(|_| is_copy(b, m)) {
+        b.note_cpu_write();
         let n = (b.length() as usize).min(m.len);
         if m.gathered() {
+            if m.pages.len() >= GATHERED_PARALLEL_PAGES {
+                let pages_addr = m.pages.as_ptr() as usize;
+                let total_pages = m.pages.len();
+                let base_to = p.as_ptr() as usize;
+                let n_pages = total_pages.min(n.div_ceil(PAGE));
+                let band = n_pages.div_ceil(PARTS);
+                let chunks = n_pages.div_ceil(band);
+                parallel_for_chunks(chunks, |c| {
+                    let s = c * band;
+                    let e = (s + band).min(n_pages);
+                    let pages = unsafe { std::slice::from_raw_parts(pages_addr as *const Option<*mut u8>, total_pages) };
+                    for i in s..e {
+                        let at = i * PAGE;
+                        let k = PAGE.min(n - at);
+                        let to = unsafe { (base_to as *mut u8).add(at) };
+                        match pages[i] {
+                            Some(from) => unsafe { std::ptr::copy_nonoverlapping(from, to, k) },
+                            None => unsafe { std::ptr::write_bytes(to, 0, k) },
+                        }
+                    }
+                });
+                return;
+            }
             for (i, page) in m.pages.iter().enumerate() {
                 let at = i * PAGE;
                 if at >= n {
@@ -708,6 +1116,30 @@ fn copy_out_of(b: &Buffer, m: &Mapping) -> Option<u64> {
     let p = b.contents().filter(|_| is_copy(b, m))?;
     let n = (b.length() as usize).min(m.len);
     if m.gathered() {
+        if m.pages.len() >= GATHERED_PARALLEL_PAGES {
+            let pages_addr = m.pages.as_ptr() as usize;
+            let n_pages = m.pages.len();
+            let base_from = p.as_ptr() as usize;
+            let mut prints = vec![0u64; n_pages];
+            let band = n_pages.div_ceil(PARTS);
+            let bands: Vec<(usize, usize)> = prints.chunks_mut(band).map(|s| (s.as_mut_ptr() as usize, s.len())).collect();
+            parallel_for_chunks(bands.len(), |c| {
+                let s = c * band;
+                let (dst_addr, len) = bands[c];
+                let pages = unsafe { std::slice::from_raw_parts(pages_addr as *const Option<*mut u8>, n_pages) };
+                let dst = unsafe { std::slice::from_raw_parts_mut(dst_addr as *mut u64, len) };
+                for j in 0..len {
+                    let i = s + j;
+                    let at = i * PAGE;
+                    let k = PAGE.min(n.saturating_sub(at));
+                    if let (Some(to), true) = (pages[i], k > 0) {
+                        unsafe { std::ptr::copy_nonoverlapping((base_from as *const u8).add(at), to, k) };
+                    }
+                    dst[j] = page_print(pages[i]);
+                }
+            });
+            return Some(combine(prints.into_iter()));
+        }
         let mut prints = Vec::with_capacity(m.pages.len());
         for (i, page) in m.pages.iter().enumerate() {
             let at = i * PAGE;
@@ -755,7 +1187,7 @@ impl Objects {
     }
 
     pub fn new(lite: Lite, device: Device) -> Objects {
-        Objects { pixel_nearest: HashMap::new(), lite, device, tasks: HashMap::new(), surfaces: HashMap::new(), complaints: BTreeSet::new(), stats: Stats::default(), graveyard: HashMap::new(), heap_images: HashMap::new() }
+        Objects { pixel_nearest: HashMap::new(), lite, device, tasks: HashMap::new(), surfaces: HashMap::new(), complaints: BTreeSet::new(), stats: Stats::default(), scratch_pages: Vec::new(), graveyard: HashMap::new(), heap_images: HashMap::new() }
     }
 
     pub fn device(&self) -> &Device {
@@ -781,7 +1213,10 @@ impl Objects {
         if list == 0 {
             return None;
         }
-        let raw = self.lite.task_read(task, list + r#ref as u64 * 12, 12)?;
+        let mut raw = [0u8; 12];
+        if !self.lite.task_read_into(task, list + r#ref as u64 * 12, &mut raw) {
+            return None;
+        }
         let entry = [0, 4, 8].map(|i| u32_at(&raw, i));
         let fresh = self.tasks.get(&task).and_then(|t| t.get(&r#ref)).is_none_or(|o| o.entry != entry);
         if fresh {
@@ -797,8 +1232,8 @@ impl Objects {
         } else if let Some(o) = self.tasks.get_mut(&task).and_then(|t| t.get_mut(&r#ref)) {
             if o.mapping.is_some() {
                 // The guest's page table for the range against what is mapped: a change is a new mapping.
-                let now = self.lite.task_pages(task, o.vpage as u64, o.pages.len());
-                if now != o.pages {
+                self.lite.task_pages_into(task, o.vpage as u64, o.pages.len(), &mut self.scratch_pages);
+                if self.scratch_pages != o.pages {
                     self.stats.remaps += 1;
                     let (lite, device) = (self.lite, self.device.clone());
                     let _ = remap(&lite, &device, task, o);
@@ -835,9 +1270,32 @@ impl Objects {
             _ => None,
         }
     }
+    pub fn is_heap(&mut self, task: u32, r#ref: u32) -> bool {
+        matches!(self.made(task, r#ref), Made::Heap(_) | Made::LazyHeap(_))
+    }
+
     pub fn heap(&mut self, task: u32, r#ref: u32) -> Option<Heap> {
         match self.made(task, r#ref) {
             Made::Heap(h) => Some(h),
+            Made::LazyHeap(length) => {
+                let mut d = HeapDescriptor::default();
+                d.heap_type = HeapType::Placement;
+                d.size = length;
+                d.resource_options = ResourceOptions::private();
+                match self.device.new_heap(&d) {
+                    Ok(heap) => {
+                        if let Some(o) = self.known(task, r#ref) {
+                            o.heap_whole = heap.new_buffer_at_offset(length, ResourceOptions::private(), 0).ok();
+                            o.made = Made::Heap(heap.clone());
+                        }
+                        Some(heap)
+                    }
+                    Err(e) => {
+                        self.complain(format!("heap of {length} bytes: {e}"));
+                        None
+                    }
+                }
+            }
             _ => None,
         }
     }
@@ -848,10 +1306,11 @@ impl Objects {
 
     /// Forgets an object (ops 0x25 / 0x28) or a whole task (op 0x20).
     pub fn release(&mut self, task: u32, r#ref: u32) {
+        self.pixel_nearest.remove(&(task, r#ref));
         let gone = self.tasks.get_mut(&task).and_then(|t| t.remove(&r#ref));
         match gone {
             Some(o) => {
-                if matches!(o.made, Made::Heap(_)) {
+                if matches!(o.made, Made::Heap(_) | Made::LazyHeap(_)) {
                     self.heap_images.remove(&(task, r#ref));
                 }
                 self.bury(task, r#ref, &o)
@@ -952,6 +1411,7 @@ impl Objects {
         self.tasks.remove(&task);
         self.graveyard.retain(|&(t, _), _| t != task);
         self.heap_images.retain(|&(t, _), _| t != task);
+        self.pixel_nearest.retain(|&(t, _), _| t != task);
     }
     pub fn unmap_surface(&mut self, mapping: u32) {
         self.surfaces.remove(&(mapping as u64));
@@ -1087,7 +1547,7 @@ impl Objects {
                             }
                         }
                     }
-                    None if !placed && self.heap(task, buffer).is_some() => {
+                    None if !placed && self.is_heap(task, buffer) => {
                         t.resource_options = ResourceOptions::private();
                         t.usage = t.usage.union(TextureUsage::SHADER_READ).union(TextureUsage::SHADER_WRITE);
                         let length = self.known(task, buffer).map_or(0, |h| h.length);
@@ -1134,7 +1594,21 @@ impl Objects {
                 t.usage = t.usage.union(TextureUsage::SHADER_READ);
                 o.parent = Some(buffer);
                 let b = self.buffer(task, buffer).ok_or("linear texture without a buffer")?;
-                b.new_texture(&t, offset, row).map_err(|e| format!("linear texture {:?} row {row}: {e}", t.pixel_format))?
+                if let Some(cached) = self
+                    .known(task, buffer)
+                    .and_then(|bo| bo.linear_textures.iter().find(|(off, r, d, _)| *off == offset && *r == row && *d == t).map(|(_, _, _, tex)| tex.clone()))
+                {
+                    o.made = Made::Texture(cached);
+                    return Ok(());
+                }
+                let tex = b.new_texture(&t, offset, row).map_err(|e| format!("linear texture {:?} row {row}: {e}", t.pixel_format))?;
+                if let Some(bo) = self.known(task, buffer) {
+                    if bo.linear_textures.len() >= 16 {
+                        bo.linear_textures.remove(0);
+                    }
+                    bo.linear_textures.push((offset, row, t, tex.clone()));
+                }
+                tex
             }
             other => return Err(format!("serialized texture tag {other}")),
         };
@@ -1163,8 +1637,16 @@ impl Objects {
         let plane = h.get(20 + if tag == 0x39 { 0x28 } else { 0x20 }..).filter(|b| b.len() >= 2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize);
         let s = &self.surfaces[&mapping];
         t.resource_options = ResourceOptions::shared();
-        t.usage = t.usage.union(TextureUsage::SHADER_READ).union(TextureUsage::RENDER_TARGET);
+        t.usage = t.usage.union(TextureUsage::SHADER_READ);
+        if s.planes.len() < 2 {
+            t.usage = t.usage.union(TextureUsage::RENDER_TARGET);
+        }
         t.swizzle = TextureSwizzleChannels::DEFAULT;
+        if let Some((_, _, cached)) = s.textures.iter().find(|(p, d, _)| *p == plane && *d == t) {
+            o.made = Made::Texture(cached.clone());
+            o.surface = Some(mapping);
+            return Ok(());
+        }
         if s.planes.len() >= 2 {
             dump_planes(mapping, plane, &t, s, self.lite.surface(mapping as u32));
         }
@@ -1173,12 +1655,13 @@ impl Objects {
             // or Safari's tiles), or the two-plane YCbCr formats, which the runtime converts from both planes.
             let p = if plane < s.planes.len() { plane } else { 0 };
             let (at, chroma) = (&s.planes[p], &s.planes[1]);
-            let facts = IoSurfaceYCbCr::new(s.fourcc, p as u64, [s.width as u64, s.height as u64], s.first + chroma.offset, chroma.row);
+            let matrix = if s.width >= 1280 || s.height >= 720 { SurfaceYCbCrMatrix::Itu709 } else { SurfaceYCbCrMatrix::Itu601 };
+            let facts = IoSurfaceYCbCr::new(s.fourcc, p as u64, [s.width as u64, s.height as u64], s.first + chroma.offset, chroma.row).with_matrix(matrix);
             let over = IoSurfacePlane::new(s.first + at.offset, at.row, true).with_ycbcr(facts);
             let made = s.buffer.new_texture_with_iosurface_plane(&t, over).or_else(|e| {
                 eprintln!("hengevm: pvg-vk: surface {mapping}: {:?} on plane {p} cannot be drawn into ({e}): read only", t.pixel_format);
                 // Video formats cannot be drawn into: read only, as pvg_metal.m retries.
-                let mut read = t;
+                let mut read = t.clone();
                 read.usage = TextureUsage::SHADER_READ;
                 s.buffer.new_texture_with_iosurface_plane(&read, over)
             });
@@ -1186,6 +1669,13 @@ impl Objects {
         } else {
             s.buffer.new_texture(&t, s.first, s.row).map_err(|e| format!("surface {mapping}: {:?} row {}: {e}", t.pixel_format, s.row))?
         };
+        if let Some(sm) = self.surfaces.get_mut(&mapping) {
+            if sm.textures.len() >= 8 {
+                sm.textures.remove(0);
+            }
+            sm.textures.push((plane, t, tex.clone()));
+        }
+        self.stats.textures += 1;
         o.made = Made::Texture(tex);
         o.surface = Some(mapping);
         Ok(())
@@ -1235,23 +1725,22 @@ impl Objects {
             scanout: false,
             watch: 0,
             present_texture: None,
+            textures: Vec::new(),
             gpu_drawn: false,
             quiet: 0,
+            hot: 0,
             checked: None,
+            copy_out_gen: 0,
         })
     }
 
-    /// `{u32 page, u64 length, u8 flags}`: GPU memory of its own, with a buffer over all of it.
+    /// `{u32 page, u64 length, u8 flags}`: deferred GPU heap; materialized on demand only if a heap
+    /// buffer or `info 463` requires it (standalone `heap_images` textures skip allocation).
     fn make_heap(&mut self, task: u32, at: u64, o: &mut Object) -> Result<(), String> {
         let h = self.lite.task_read(task, at, 13).ok_or("heap entry unreadable")?;
         let length = u64_at(&h, 4);
-        let mut d = HeapDescriptor::default();
-        d.heap_type = HeapType::Placement;
-        d.size = length;
-        d.resource_options = ResourceOptions::private();
-        let heap = self.device.new_heap(&d).map_err(|e| format!("heap of {length} bytes: {e}"))?;
-        o.heap_whole = heap.new_buffer_at_offset(length, ResourceOptions::private(), 0).ok();
-        o.made = Made::Heap(heap);
+        o.heap_whole = None;
+        o.made = Made::LazyHeap(length);
         o.length = length.div_ceil(PAGE as u64) * PAGE as u64;
         o.vpage = u32_at(&h, 0);
         o.guest_backed = true;
@@ -1325,7 +1814,7 @@ impl Objects {
                 }
                 self.make_pipeline(task, &decoded)?
             }
-            3 => Made::Sampler(self.make_sampler(&data)?),
+            3 => Made::Sampler(self.make_sampler(task, &data)?),
             4 => Made::DepthStencil(self.make_depth_stencil(&data)?),
             0xd => Made::Fence(self.device.new_fence()),
             other => return Err(format!("serialized object tag {other}")),
@@ -1334,7 +1823,7 @@ impl Objects {
     }
 
     /// `{tag, size, ref, u64 bits, f32 lod min, f32 lod max}` (pvg_metal.m's sampler).
-    fn make_sampler(&mut self, w: &[u8]) -> Result<SamplerState, String> {
+    fn make_sampler(&mut self, task: u32, w: &[u8]) -> Result<SamplerState, String> {
         let bits = u64_at(w, 12);
         let field = |shift: u32, mask: u64| ((bits >> shift) & mask) as u32;
         let mut d = SamplerDescriptor::default();
@@ -1362,7 +1851,7 @@ impl Objects {
             n.min_filter = SamplerMinMagFilter::Nearest;
             n.mag_filter = SamplerMinMagFilter::Nearest;
             if let Ok(st) = self.device.new_sampler_state(&n) {
-                self.pixel_nearest.insert(u32_at(w, 8), st);
+                self.pixel_nearest.insert((task, u32_at(w, 8)), st);
             }
         }
         self.device.new_sampler_state(&d).map_err(|e| format!("sampler: {e}"))
@@ -1526,6 +2015,7 @@ fn remap(lite: &Lite, device: &Device, task: u32, o: &mut Object) -> Result<(), 
                 // Defer the copy until the exec's hazard-checked sync so an in-flight GPU command
                 // buffer reading `b` is never clobbered mid-execution.
                 o.synced = None;
+                o.quiet = 0;
             }
             o.pages = pages;
             o.mapping = Some(m);
@@ -1533,11 +2023,13 @@ fn remap(lite: &Lite, device: &Device, task: u32, o: &mut Object) -> Result<(), 
         }
     }
     let b = buffer_over(device, &m)?;
+    o.linear_textures.clear();
     o.pages = pages;
     o.mapping = Some(m);
     if o.plain_buffer {
         o.made = Made::Buffer(b.clone());
         o.synced = None;
+        o.quiet = 0;
     }
     o.guest_copy = Some(b);
     Ok(())

@@ -51,6 +51,13 @@ impl Lite {
         out
     }
 
+    pub fn task_pages_into(&self, task: u32, first: u64, n: usize, out: &mut Vec<u32>) {
+        out.resize(n, 0);
+        if n > 0 {
+            unsafe { hv_pvg_lite_task_pages(self.0, task, first, n as u64, out.as_mut_ptr()) };
+        }
+    }
+
     /// A guest page (16 KB) in host memory.
     pub fn page(&self, guest_page: u32) -> Option<*mut u8> {
         let p = unsafe { hv_pvg_lite_page(self.0, guest_page) };

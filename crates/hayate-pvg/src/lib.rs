@@ -23,6 +23,7 @@ pub mod passdump;
 pub mod pipeline;
 pub mod replay;
 pub mod screen;
+pub mod swapchain;
 
 use lite::{HvPvgLite, Lite};
 use metal2vulkan::device::RasterOrderGroupPolicy;
@@ -354,6 +355,7 @@ impl Worker {
         let mut synced_buffers: Vec<u32> = Vec::new();
         for i in 0..nres {
             let r = args[3 + i * 2];
+            let guest_wrote = args[4 + i * 2] & 1 != 0;
             let t_get = std::time::Instant::now();
             let got = self.replay.objects.get(task, r).is_some();
             replay::prof::add(replay::prof::PHASE + 6, t_get);
@@ -364,11 +366,12 @@ impl Worker {
             let backing = self.replay.objects.backing(task, r);
             if let Some(m) = backing.surface.filter(|m| !synced_surfaces.contains(m)) {
                 synced_surfaces.push(m);
-                let hash = self.replay.objects.surfaces.get_mut(&m).and_then(|s| s.needs_copy_in());
+                let prev = self.replay.objects.surfaces.get(&m).map(|s| s.copy_out_gen);
+                let hash = self.replay.objects.surfaces.get_mut(&m).and_then(|s| s.needs_copy_in_flagged(guest_wrote));
                 if let Some(h) = hash {
                     let waited = self.wait_surface(m);
                     if let Some(s) = self.replay.objects.surfaces.get_mut(&m) {
-                        if waited {
+                        if waited && prev != Some(s.copy_out_gen) {
                             s.copy_in();
                         } else {
                             s.finish_copy_in(h);
@@ -378,11 +381,12 @@ impl Worker {
             }
             if let Some(b) = backing.buffer.filter(|b| !synced_buffers.contains(b)) {
                 synced_buffers.push(b);
-                let hash = self.replay.objects.known(task, b).and_then(|o| o.needs_copy_in());
+                let prev = self.replay.objects.known(task, b).map(|o| o.copy_out_gen);
+                let hash = self.replay.objects.known(task, b).and_then(|o| o.needs_copy_in_flagged(guest_wrote));
                 if let Some(h) = hash {
                     let waited = self.wait_buffer(task, b);
                     if let Some(o) = self.replay.objects.known(task, b) {
-                        if waited {
+                        if waited && prev != Some(o.copy_out_gen) {
                             o.copy_in();
                         } else {
                             o.finish_copy_in(h);
@@ -501,7 +505,7 @@ impl Worker {
                     if copycheck() {
                         self.check_copies(mapping);
                     }
-                    let half = self.replay.objects.surfaces.get(&mapping).is_some_and(|s| s.fourcc == u32::from_be_bytes(*b"RGhA"));
+                    let gpu_fmt = self.replay.objects.surfaces.get(&mapping).is_some_and(|s| matches!(&s.fourcc.to_be_bytes(), b"RGhA" | b"BGRA" | b"l10r"));
                     if frame_log() {
                         // A surface presented again with no exec writing it since: the guest's
                         // drawing of it arrives after its present (or never).
@@ -523,15 +527,15 @@ impl Worker {
                     }
                     // At most two presents in flight (each holds a frame buffer until shown):
                     // past that, the oldest is waited for (`present_wait`: every exec first).
-                    if half && present_wait() {
+                    if gpu_fmt && present_wait() {
                         self.drain();
-                    } else if half {
+                    } else if gpu_fmt {
                         let presents: Vec<usize> = self.pending.iter().enumerate().filter(|(_, (w, _, _))| matches!(w, Work::Present(_, _))).map(|(i, _)| i).collect();
                         if presents.len() >= 2 {
                             self.give_back(presents[presents.len() - 2] + 1);
                         }
                     }
-                    flight = if half { self.replay.frame_rgba8(mapping) } else { None };
+                    flight = if gpu_fmt { self.replay.frame_rgba8(mapping) } else { None };
                     if flight.is_none() {
                         self.drain();
                     }
@@ -634,6 +638,14 @@ pub extern "C" fn hv_pvg_metal_create(lite: *mut HvPvgLite) -> *mut Replayer {
     let mut options = DeviceOptions::default();
     let cache = std::env::var("HV_PVG_VK_CACHE").unwrap_or_else(|_| "/data/local/tmp/henge/vkcache".into());
     options.shader_cache = ShaderCacheOptions::in_directory(cache);
+    options.shader_cache.memory_capacity = 48 << 20;
+    options.shader_cache.capacity = 1 << 30;
+    if !env_on!("HV_PVG_NO_SWAPCHAIN") {
+        options.instance_extensions.push(std::ffi::CString::new("VK_KHR_surface").unwrap());
+        #[cfg(target_os = "android")]
+        options.instance_extensions.push(std::ffi::CString::new("VK_KHR_android_surface").unwrap());
+        options.optional_device_extensions.push(std::ffi::CString::new("VK_KHR_swapchain").unwrap());
+    }
     // GPU times from the host's clock: no timestamp queries reset, written and read back for every
     // command buffer (hundreds a second). Only the stats line's "gpu busy" reads them (the window
     // each exec ran in, then); HV_PVG_GPU_TIMESTAMPS=1 measures on the GPU again.
@@ -663,6 +675,28 @@ pub extern "C" fn hv_pvg_metal_create(lite: *mut HvPvgLite) -> *mut Replayer {
         Err(e) if custom_loader.is_some() => {
             log(&format!("custom Vulkan driver failed ({e}); falling back to system default"));
             options.loader = None;
+            match Device::system_default_with(&options) {
+                Ok(d) => d,
+                Err(_) if !options.instance_extensions.is_empty() => {
+                    options.instance_extensions.clear();
+                    options.optional_device_extensions.clear();
+                    match Device::system_default_with(&options) {
+                        Ok(d) => d,
+                        Err(e2) => {
+                            log(&format!("no Vulkan device ({e2}); nothing is drawn"));
+                            return std::ptr::null_mut();
+                        }
+                    }
+                }
+                Err(e2) => {
+                    log(&format!("no Vulkan device ({e2}); nothing is drawn"));
+                    return std::ptr::null_mut();
+                }
+            }
+        }
+        Err(_) if !options.instance_extensions.is_empty() => {
+            options.instance_extensions.clear();
+            options.optional_device_extensions.clear();
             match Device::system_default_with(&options) {
                 Ok(d) => d,
                 Err(e2) => {
@@ -706,6 +740,7 @@ pub extern "C" fn hv_pvg_metal_create(lite: *mut HvPvgLite) -> *mut Replayer {
         });
     }
     let window = Window::default();
+    window.init_swapchain(replay.objects.device().clone(), replay.queue());
     let redraw_queued = Arc::new(AtomicBool::new(false));
     let worker =
         Worker { waiter: wtx, pending: Default::default(), lite: Lite(lite), replay, screen: Screen::new(window.clone()), gpu_frames: gpu_frames.clone(), redraw_queued: redraw_queued.clone() };
@@ -818,7 +853,17 @@ fn serial() -> bool {
 }
 
 /// Debugging: whether the file `name` is in the app's files folder (looked at twice a second).
+/// Disabled in release unless `HV_PVG_DEBUG_TOGGLES` is set to avoid unnecessary filesystem stats.
 pub(crate) fn toggle(name: &'static str) -> bool {
+    if !env_on!("HV_PVG_DEBUG_TOGGLES") {
+        return false;
+    }
+    static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    let dir = DIR.get_or_init(|| {
+        std::env::var_os("HV_PVG_VK_CACHE")
+            .and_then(|p| std::path::PathBuf::from(p).parent().map(|d| d.to_path_buf()))
+            .unwrap_or_else(|| std::path::PathBuf::from("/data/local/tmp/henge"))
+    });
     static STATE: std::sync::Mutex<Option<std::collections::HashMap<&'static str, (std::time::Instant, bool)>>> = std::sync::Mutex::new(None);
     let mut st = STATE.lock().unwrap();
     let st = st.get_or_insert_with(Default::default);
@@ -827,7 +872,7 @@ pub(crate) fn toggle(name: &'static str) -> bool {
             return on;
         }
     }
-    let on = std::path::Path::new("/data/user/0/dev.hayate.android/files").join(name).exists();
+    let on = dir.join(name).exists();
     st.insert(name, (std::time::Instant::now(), on));
     on
 }

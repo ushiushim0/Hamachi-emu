@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(p.label.as_deref(), Some("x"));
         assert_eq!((p.vertex_function, p.fragment_function), (Some(12), Some(25)));
         assert_eq!(p.attributes, vec![VertexAttribute { index: 0, format: 31, offset: 0, buffer_index: 1 }]);
-        assert_eq!(p.layouts, vec![VertexLayout { buffer_index: 1, stride: 16 }]);
+        assert_eq!(p.layouts, vec![VertexLayout { buffer_index: 1, stride: 16, ..VertexLayout::default() }]);
         assert_eq!(p.color_attachments.len(), 2);
         let a = &p.color_attachments[0];
         assert_eq!((a.pixel_format, a.blending_enabled, a.source_rgb, a.destination_rgb, a.write_mask), (80, true, 1, 5, 0xf));
