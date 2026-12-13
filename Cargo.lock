@@ -163,6 +163,7 @@ dependencies = [
 name = "hayate-pvg"
 version = "0.1.0"
 dependencies = [
+ "ash",
  "hayate-mem",
  "libc",
  "metal2vulkan",

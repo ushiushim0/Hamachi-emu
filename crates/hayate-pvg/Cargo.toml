@@ -17,5 +17,6 @@ crate-type = ["rlib"]
 # Hamachi's branch of metal2vulkan (a local checkout can stand in: .cargo/config.toml.example)
 metal2vulkan = { git = "https://github.com/ushiushim0/metal2vulkan", branch = "hamachi" }
 metal2vulkan-runtime = { git = "https://github.com/ushiushim0/metal2vulkan", branch = "hamachi" }
+ash = { version = "0.38", default-features = false, features = ["std"] }
 libc = "0.2"
 hayate-mem = { path = "../hayate-mem" }

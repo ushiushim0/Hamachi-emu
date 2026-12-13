@@ -133,6 +133,9 @@ impl crate::screen::Bytes for GpuFrame {
             None => &[],
         }
     }
+    fn vk_buffer(&self) -> Option<(ash::vk::Buffer, u64)> {
+        Some(unsafe { self.buf.vk_buffer() })
+    }
 }
 
 /// A present converting on the GPU, queued after the execs before it: its frame, once `cb` is done.
@@ -372,6 +375,11 @@ impl Replay {
     /// A presented RGBA16Float surface converted on the GPU to 8-bit RGBA words (the window's order),
     /// queued after the execs committed before it and not waited for; `None` where the conversion
     /// cannot run (the screen then converts on the CPU, once those execs are done).
+    /// Returns a handle to the underlying command queue for swapchain interop.
+    pub fn queue(&self) -> CommandQueue {
+        self.queue.clone()
+    }
+
     pub fn frame_rgba8(&mut self, mapping: u64) -> Option<PresentFlight> {
         if self.to_rgba8.is_none() {
             let made = (|| {
@@ -390,25 +398,50 @@ impl Replay {
         }
         let device = self.objects.device().clone();
         let s = self.objects.surfaces.get_mut(&mapping)?;
+        let fmt = match &s.fourcc.to_be_bytes() {
+            b"RGhA" => metal2vulkan::metal::PixelFormat::RGBA16Float,
+            b"BGRA" => metal2vulkan::metal::PixelFormat::BGRA8Unorm,
+            b"l10r" => metal2vulkan::metal::PixelFormat::BGR10A2Unorm,
+            _ => return None,
+        };
         let (w, h) = (s.width as u64, s.height as u64);
         if s.present_texture.is_none() {
-            let mut t = metal2vulkan_runtime::TextureDescriptor::texture_2d(metal2vulkan::metal::PixelFormat::RGBA16Float, w, h, false);
-            t.usage = metal2vulkan::metal::TextureUsage::SHADER_READ;
-            t.resource_options = metal2vulkan_runtime::ResourceOptions::shared();
-            s.present_texture = s.buffer.new_texture(&t, s.first, s.row).ok();
+            // Share the exact same `Texture` (and shadow `VkImage`) that WindowServer renders into
+            // whenever possible so `to_rgba8` reads the rendered image directly without a round-trip
+            // `VkImage -> s.buffer -> present_texture` copy on every frame.
+            let existing = s
+                .textures
+                .iter()
+                .find(|(p, d, _)| {
+                    *p == 0
+                        && d.pixel_format == fmt
+                        && d.width == w
+                        && d.height == h
+                        && d.swizzle == metal2vulkan::metal::TextureSwizzleChannels::DEFAULT
+                })
+                .map(|(_, _, tex)| tex.clone());
+            s.present_texture = existing.or_else(|| {
+                let mut t = metal2vulkan_runtime::TextureDescriptor::texture_2d(fmt, w, h, false);
+                t.usage = metal2vulkan::metal::TextureUsage::SHADER_READ;
+                if s.planes.len() < 2 {
+                    t.usage = t.usage.union(metal2vulkan::metal::TextureUsage::RENDER_TARGET);
+                }
+                t.resource_options = metal2vulkan_runtime::ResourceOptions::shared();
+                let made = s.buffer.new_texture(&t, s.first, s.row).ok()?;
+                if s.textures.len() < 8 {
+                    s.textures.push((0, t, made.clone()));
+                }
+                Some(made)
+            });
         }
         let tex = s.present_texture.clone()?;
         let conv = self.to_rgba8.as_mut()?.as_mut().ok()?;
         if conv.outs.first().is_none_or(|b| b.len != (w * h * 4) as usize) {
             conv.outs.clear();
         }
-        // A buffer nobody holds but this list (not the screen, the display thread or a present in
-        // flight), else a new one: never one still held, which the conversion would overwrite while
-        // the screen shows it or before an earlier present shows it (the screen then stepped to a
-        // newer frame and back). The worker keeps few presents in flight, so few are made; spares
-        // past eight go once free.
-        if conv.outs.len() > 8 {
-            let mut spare = conv.outs.len() - 8;
+        // Keep at most 4 spare conversion frames to bound shared buffer memory.
+        if conv.outs.len() > 4 {
+            let mut spare = conv.outs.len() - 4;
             conv.outs.retain(|b| {
                 let drop = spare > 0 && std::sync::Arc::strong_count(b) == 1;
                 spare -= drop as usize;
@@ -1021,10 +1054,14 @@ impl Replay {
                 let pixels = near(mf(0), 2.0 / dw) && near(mf(5), -2.0 / dh) && near(mf(12), -1.0) && near(mf(13), 1.0)
                     && [1, 2, 3, 4, 6, 7, 8, 9, 11, 14].iter().all(|&i| mf(i) == 0.0) && mf(15) == 1.0;
                 if prim != 3 || count % 6 != 0 || !pixels || bp.src.is_none() || bp.clipped {
-                    // The transform in the guest's pages beside the GPU's, and the buffer's sync state.
-                    let pages = self.objects.known(task, mb).and_then(|o| o.mapping.as_ref().map(|m| unsafe { std::slice::from_raw_parts((m.snapshot() as *const u8).add(moff as usize), 16) }.to_vec()));
-                    let st = self.objects.known(task, mb).map(|o| format!("ref {mb} copy {} plain {} backed {} host_valid {} stale {} len {} map {:?}", o.guest_copy.is_some(), o.plain_buffer, o.guest_backed, o.host_valid, o.guest_stale, o.length, o.mapping.as_ref().map(|m| m.len)));
-                    copy_drawn(&format!("prim {prim} count {count} pixels {pixels} gpu {:02x?} pages {pages:02x?} {st:?} src {} clipped {}", &m[..16], bp.src.is_some(), bp.clipped));
+                    if env_on!("HV_PVG_COPY_LOG") {
+                        // The transform in the guest's pages beside the GPU's, and the buffer's sync state.
+                        let pages = self.objects.known(task, mb).and_then(|o| o.mapping.as_ref().map(|m| unsafe { std::slice::from_raw_parts((m.snapshot() as *const u8).add(moff as usize), 16) }.to_vec()));
+                        let st = self.objects.known(task, mb).map(|o| format!("ref {mb} copy {} plain {} backed {} host_valid {} stale {} len {} map {:?}", o.guest_copy.is_some(), o.plain_buffer, o.guest_backed, o.host_valid, o.guest_stale, o.length, o.mapping.as_ref().map(|m| m.len)));
+                        copy_drawn(&format!("prim {prim} count {count} pixels {pixels} gpu {:02x?} pages {pages:02x?} {st:?} src {} clipped {}", &m[..16], bp.src.is_some(), bp.clipped));
+                    } else {
+                        copy_drawn(&format!("prim {prim} count {count} pixels {pixels} src {} clipped {}", bp.src.is_some(), bp.clipped));
+                    }
                     return false;
                 }
                 let Some(v) = bytes(&mut self.objects, vb, voff + start as u64 * 16, count * 16) else {
@@ -1574,7 +1611,7 @@ impl Replay {
                 let mut out = Ok(());
                 for i in 0..count {
                     let rf = r.u32(8 + i as usize * 4);
-                    let s = match self.objects.pixel_nearest.get(&rf) {
+                    let s = match self.objects.pixel_nearest.get(&(task, rf)) {
                         Some(n) if crate::toggle("pvg-nearest") => Some(n.clone()),
                         _ => self.objects.sampler(task, rf),
                     };
@@ -2137,7 +2174,8 @@ impl Replay {
                 out[24] = p.support_indirect_command_buffers() as u8;
                 25
             }
-            (463, Made::Heap(_)) => {
+            (463, Made::Heap(_) | Made::LazyHeap(_)) => {
+                let _ = self.objects.heap(task, r#ref);
                 let a = self.objects.known(task, r#ref).and_then(|o| o.heap_whole.as_ref().map(|b| b.gpu_address().0)).unwrap_or(0);
                 out[..8].copy_from_slice(&a.to_le_bytes());
                 8
@@ -2214,12 +2252,16 @@ fn write_guest(o: &mut Object, off: u64, bytes: &[u8]) {
     if let Some(m) = &o.mapping {
         if off as usize + bytes.len() <= m.len {
             m.write(off as usize, bytes);
-            if let Some(p) = o.guest_copy.as_ref().and_then(|b| b.contents()).filter(|p| p.as_ptr() != m.as_mut_ptr()) {
-                if off as usize + bytes.len() <= o.guest_copy.as_ref().unwrap().length() as usize {
-                    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), p.as_ptr().add(off as usize), bytes.len()) };
+            if let Some(b) = o.guest_copy.as_ref() {
+                if let Some(p) = b.contents().filter(|p| p.as_ptr() != m.as_mut_ptr()) {
+                    if off as usize + bytes.len() <= b.length() as usize {
+                        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), p.as_ptr().add(off as usize), bytes.len()) };
+                        b.note_cpu_write();
+                    }
                 }
             }
             o.synced = None;
+            o.quiet = 0;
         }
     }
 }

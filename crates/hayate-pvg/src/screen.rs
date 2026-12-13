@@ -11,8 +11,9 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// 'RGhA': RGBA half floats, 8 bytes a pixel; anything else is taken as BGRA, 4 bytes.
+/// 'RGhA': RGBA half floats, 8 bytes a pixel; 'l10r': BGR10A2, 4 bytes; else BGRA, 4 bytes.
 const RGHA: u32 = u32::from_be_bytes(*b"RGhA");
+const L10R: u32 = u32::from_be_bytes(*b"l10r");
 
 #[repr(C)]
 struct NativeWindowBuffer {
@@ -70,6 +71,8 @@ pub struct WindowState {
     /// What the window shows now (`draw`): a frame again with the pointer where it was is not
     /// drawn again, and a pointer's move redraws only the pointer's old and new boxes.
     drawn: Option<Drawn>,
+    swapchain: Option<crate::swapchain::SwapchainPresenter>,
+    swapchain_failed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -89,9 +92,32 @@ struct CursorAt {
 }
 
 impl Window {
+    /// Initializes direct Vulkan swapchain presentation on this window when supported.
+    pub fn init_swapchain(&self, device: metal2vulkan_runtime::Device, queue: metal2vulkan_runtime::CommandQueue) {
+        if std::env::var_os("HV_PVG_NO_SWAPCHAIN").is_some() {
+            return;
+        }
+        match crate::swapchain::SwapchainPresenter::new(device, queue) {
+            Ok(sc) => {
+                let mut s = self.0.lock().unwrap();
+                s.swapchain = Some(sc);
+                s.swapchain_failed = false;
+            }
+            Err(e) => {
+                eprintln!("hengevm: pvg-vk: swapchain unavailable ({e}); using ANativeWindow_lock");
+            }
+        }
+    }
+
     /// A new window (or none): its buffers are sized again at the next frame.
     pub fn set(&self, window: usize) {
         let mut s = self.0.lock().unwrap();
+        if s.window != window {
+            if let Some(sc) = s.swapchain.as_mut() {
+                sc.detach_window();
+            }
+            s.swapchain_failed = false;
+        }
         s.window = window;
         s.size = (0, 0);
         s.drawn = None;
@@ -143,6 +169,9 @@ pub static SHOW_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 /// A frame's bytes (8-bit RGBA words): converted on the CPU into a `Vec`, or the GPU's buffer.
 pub trait Bytes: Send + Sync {
     fn bytes(&self) -> &[u8];
+    fn vk_buffer(&self) -> Option<(ash::vk::Buffer, u64)> {
+        None
+    }
 }
 
 impl Bytes for Vec<u8> {
@@ -160,13 +189,13 @@ pub fn bgra_of(rgba: &[u8]) -> Vec<u8> {
 }
 
 /// The pointer's picture: premultiplied BGRA.
-#[derive(Clone)]
-struct Cursor {
-    bits: Vec<u8>,
-    width: u32,
-    height: u32,
-    stride: u32,
-    hot: (i32, i32),
+pub(crate) struct Cursor {
+    pub(crate) bits: Vec<u8>,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) stride: u32,
+    pub(crate) hot: (i32, i32),
+    pub(crate) print: u64,
 }
 
 pub struct Screen {
@@ -181,7 +210,7 @@ pub struct Screen {
     spare: Vec<Arc<Vec<u8>>>,
     pub frames: u64,
     pub window: Window,
-    cursor: Option<Cursor>,
+    cursor: Option<Arc<Cursor>>,
     cursor_shown: bool,
     cursor_scale: i32,
     shot: Option<String>,
@@ -258,6 +287,7 @@ impl Screen {
     pub fn present(&mut self, s: &Surface, lite: &Lite) {
         let (w, h, row) = (s.width as usize, s.height as usize, s.row as usize);
         let half = s.fourcc == RGHA;
+        let l10r = s.fourcc == L10R;
         let bpp = if half { 8 } else { 4 };
         let need = s.first as usize + row * h.saturating_sub(1) + w * bpp;
         if w == 0 || h == 0 || need > s.mapping.len {
@@ -269,25 +299,38 @@ impl Screen {
         let mut pixels = self.buffer();
         pixels.resize(w * h * 4, 0);
         let table = half_table();
-        // Rows in four bands at once, each into RGBA.
         let band = h.div_ceil(4);
-        std::thread::scope(|scope| {
-            for (b, out) in pixels.chunks_mut(band * w * 4).enumerate() {
-                scope.spawn(move || {
-                    for (i, out) in out.chunks_exact_mut(w * 4).enumerate() {
-                        let line = &src[(b * band + i) * row..];
-                        if half {
-                            for (x, o) in out.chunks_exact_mut(4).enumerate() {
-                                let p = u64::from_le_bytes(line[x * 8..x * 8 + 8].try_into().unwrap());
-                                o.copy_from_slice(&[table[p as u16 as usize], table[(p >> 16) as u16 as usize], table[(p >> 32) as u16 as usize], 255]);
-                            }
-                        } else {
-                            for (o, p) in out.chunks_exact_mut(4).zip(line[..w * 4].chunks_exact(4)) {
-                                o.copy_from_slice(&[p[2], p[1], p[0], 255]);
-                            }
-                        }
+        let bands = h.div_ceil(band);
+        let src_addr = src.as_ptr() as usize;
+        let src_len = src.len();
+        let dst_addr = pixels.as_mut_ptr() as usize;
+        crate::objects::parallel_for_chunks(bands, |b| {
+            let y0 = b * band;
+            let y1 = ((b + 1) * band).min(h);
+            let src_slice = unsafe { std::slice::from_raw_parts(src_addr as *const u8, src_len) };
+            for y in y0..y1 {
+                let out = unsafe { std::slice::from_raw_parts_mut((dst_addr as *mut u8).add(y * w * 4), w * 4) };
+                let line = &src_slice[y * row..];
+                if half {
+                    for (x, o) in out.chunks_exact_mut(4).enumerate() {
+                        let p = u64::from_le_bytes(line[x * 8..x * 8 + 8].try_into().unwrap());
+                        o.copy_from_slice(&[table[p as u16 as usize], table[(p >> 16) as u16 as usize], table[(p >> 32) as u16 as usize], 255]);
                     }
-                });
+                } else if l10r {
+                    for (o, p) in out.chunks_exact_mut(4).zip(line[..w * 4].chunks_exact(4)) {
+                        let v = u32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+                        o.copy_from_slice(&[
+                            (((v >> 20) & 0x3ff) * 255 / 1023) as u8,
+                            (((v >> 10) & 0x3ff) * 255 / 1023) as u8,
+                            ((v & 0x3ff) * 255 / 1023) as u8,
+                            255,
+                        ]);
+                    }
+                } else {
+                    for (o, p) in out.chunks_exact_mut(4).zip(line[..w * 4].chunks_exact(4)) {
+                        o.copy_from_slice(&[p[2], p[1], p[0], 255]);
+                    }
+                }
             }
         });
         self.keep(pixels);
@@ -319,7 +362,8 @@ impl Screen {
                 if self.cursor.is_none() {
                     eprintln!("hengevm: pvg-vk: pointer picture {w}x{h}, hot spot {hx},{hy}");
                 }
-                self.cursor = Some(Cursor { bits, width: w, height: h, stride: stride as u32, hot: (hx, hy) });
+                let print = crate::objects::fingerprint(&bits);
+                self.cursor = Some(Arc::new(Cursor { bits, width: w, height: h, stride: stride as u32, hot: (hx, hy), print }));
                 self.show(lite);
             }
             None => eprintln!("hengevm: pvg-vk: pointer picture {w}x{h} at {off:#x} (stride {stride}) is not readable"),
@@ -368,7 +412,7 @@ impl Screen {
         let v = Arc::new(v);
         self.pixels = v.clone();
         if let Some(old) = self.own.replace(v) {
-            if self.spare.len() < 4 {
+            if self.spare.len() < 2 {
                 self.spare.push(old);
             }
         }
@@ -378,7 +422,7 @@ impl Screen {
     pub fn present_gpu(&mut self, frame: Arc<dyn Bytes>, w: u32, h: u32, lite: &Lite) {
         self.pixels = frame;
         if let Some(old) = self.own.take() {
-            if self.spare.len() < 4 {
+            if self.spare.len() < 2 {
                 self.spare.push(old);
             }
         }
@@ -464,7 +508,7 @@ struct Frame {
     serial: u64,
     width: u32,
     height: u32,
-    cursor: Option<Cursor>,
+    cursor: Option<Arc<Cursor>>,
     cursor_shown: bool,
     cursor_scale: i32,
     lite: Option<Lite>,
@@ -553,7 +597,7 @@ fn draw(window: &Window, f: &Frame, lite: &Lite) {
             *last = Some((Instant::now(), now));
         }
     }
-    let cursor = f.cursor.as_ref().filter(|_| shown);
+    let cursor = f.cursor.as_deref().filter(|_| shown);
     let at = cursor.zip(lite.pointer()).map(|(c, (px, py))| {
         let sc = f.cursor_scale;
         CursorAt {
@@ -561,12 +605,31 @@ fn draw(window: &Window, f: &Frame, lite: &Lite) {
             y: py - c.hot.1 * sc,
             w: c.width as i32 * sc,
             h: c.height as i32 * sc,
-            print: crate::objects::fingerprint(&c.bits) ^ (sc as u64) << 56 ^ (c.stride as u64) << 40,
+            print: c.print ^ (sc as u64) << 56 ^ (c.stride as u64) << 40,
         }
     });
     let now = Drawn { serial: f.serial, cursor: at };
     if state.drawn == Some(now) {
         return;
+    }
+    if !state.swapchain_failed {
+        let win_id = state.window;
+        if let Some(sc) = state.swapchain.as_mut() {
+            let t = Instant::now();
+            let c_arg = cursor.zip(lite.pointer()).map(|(c, (px, py))| (c, px, py, f.cursor_scale));
+            match sc.present(win_id, &f.pixels, w, h, c_arg) {
+                Ok(()) => {
+                    state.drawn = Some(now);
+                    crate::objects::spent(&SHOW_NS, t);
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("hengevm: pvg-vk: swapchain present failed ({e}); falling back to ANativeWindow_lock");
+                    sc.detach_window();
+                    state.swapchain_failed = true;
+                }
+            }
+        }
     }
     let (fw, fh) = (w as i32, h as i32);
     let whole = ARect { left: 0, top: 0, right: fw, bottom: fh };
