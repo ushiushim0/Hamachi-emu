@@ -57,6 +57,7 @@ The in-app installer lists every Apple silicon `VirtualMac2,1` restore image pub
 - **Single VM:** Only one Mac can run at a time.
 - **Heat:** Phones slow down sharply when hot. Under this load, charging (above all fast charging) can cap the CPU to a fraction of its speed.
 - **Memory:** Give macOS 26 or later at least 4 GB where your phone allows it; with 3 GB it compresses and swaps heavily after login.
+- **Siri:** We recommend leaving Siri (and Apple Intelligence) off in macOS: turn it off during setup or in System Settings. When on, its background work (the "Siri AI" process) can take more than one CPU core and makes apps open noticeably slower.
 
 ## Building
 
@@ -121,6 +122,7 @@ Hamachi builds on the work of several open-source projects (see [THIRD_PARTY_NOT
 - **同時に 1 台:** 同時に起動できる Mac は 1 台だけです。
 - **発熱:** 端末が熱くなると大きく遅くなります。負荷が高い状態での充電（特に急速充電）中は、CPU の速度が大きく制限されることがあります。
 - **メモリ:** macOS 26 以降には、端末が許す範囲で 4 GB 以上を割り当ててください。3 GB ではログイン後にメモリの圧縮とスワップが多発します。
+- **Siri:** macOS の Siri（と Apple Intelligence）は使わないことをおすすめします。セットアップ中か「システム設定」でオフにしてください。オンのままだと、裏で動く処理（「Siri AI」プロセス）が CPU コア 1 個分以上を使い、アプリの起動が目に見えて遅くなります。
 
 ### ビルド
 

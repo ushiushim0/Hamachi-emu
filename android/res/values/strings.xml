@@ -26,8 +26,11 @@
     <string name="settings_running_note">This Mac is running. Memory, startup, and GPU driver changes apply on the next boot. Adaptive display and input settings apply immediately.</string>
     <string name="settings_section_name">Name</string>
     <string name="settings_name_hint">Name</string>
-    <string name="settings_section_memory">Memory</string>
+    <string name="settings_section_memory">Memory and CPU</string>
     <string name="settings_macos_memory">macOS memory</string>
+    <string name="settings_macos_cpus">macOS CPU cores</string>
+    <string name="settings_cpus_value">%d cores</string>
+    <string name="settings_cpus_note">Takes effect at the next start. More cores help only when macOS has work to run side by side; they also use more battery and heat. Default: %d.</string>
     <string name="settings_memory_note">Out of this device\'s %1$d GB RAM, space must be left for Android and the GPU. Setting too much may cause Android to terminate the Mac. Recommended: %2$d GB.</string>
     <string name="settings_section_display">Display</string>
     <string name="settings_resolution">Resolution</string>

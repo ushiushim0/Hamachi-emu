@@ -60,6 +60,14 @@ public final class MacSettingsActivity extends Activity {
             mac.ramMb = v;
             save();
         });
+        Ui.sliderRow(hw, getString(R.string.settings_macos_cpus), 1, Machines.maxCpus(), 1, mac.cpus,
+            v -> getString(R.string.settings_cpus_value, v), v -> {
+                mac.cpus = v;
+                save();
+            });
+        TextView cpuNote = Ui.text(this, getString(R.string.settings_cpus_note, Machines.defaultCpus()), 13, Ui.DIM);
+        cpuNote.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        hw.addView(cpuNote);
         col.addView(hw);
 
         col.addView(Ui.heading(this, getString(R.string.settings_section_display)));

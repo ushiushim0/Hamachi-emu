@@ -27,6 +27,8 @@ final class Machines {
         final File dir;
         String name;
         int ramMb, trackpadPercent;
+        /** The Mac's CPU cores: {@link #defaultCpus} unless chosen, 1 to {@link #maxCpus}. */
+        int cpus;
         /** {@link #SCREEN_STANDARD}: two thirds of the window's pixels, standard density;
          *  {@link #SCREEN_SHARP}: full pixels, HiDPI; {@link #SCREEN_WIDE}: fixed 1920 x 1080. */
         int screen;
@@ -117,6 +119,16 @@ final class Machines {
         return (int) (mb / 512 * 512);
     }
 
+    /** The most CPU cores a Mac can have: the phone's, at most 8 (the engine's limit). */
+    static int maxCpus() {
+        return Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
+    }
+
+    /** CPU cores unless chosen: 4, or fewer on a phone with fewer. */
+    static int defaultCpus() {
+        return Math.min(4, maxCpus());
+    }
+
     /** Guest RAM limit in MB: the phone's RAM less 3.5 GB, at least 2 GB. */
     static int maxRamMb(Context c) {
         return Math.max(2048, floor512(deviceRamMb(c) - 3584));
@@ -205,6 +217,7 @@ final class Machines {
         Mac m = new Mac(dir);
         m.name = p.getString(k + "name", dir.getName());
         m.ramMb = Math.max(2048, Math.min(p.getInt(k + "ram", defaultRamMb(c)), maxRamMb(c)));
+        m.cpus = Math.max(1, Math.min(p.getInt(k + "cpus", defaultCpus()), maxCpus()));
         m.reverseScroll = p.getBoolean(k + "reverseScroll", false);
         m.verboseBoot = p.getBoolean(k + "verboseBoot", false);
         m.trackpadPercent = p.getInt(k + "trackpad", 100);
@@ -220,6 +233,7 @@ final class Machines {
         prefs(c).edit()
             .putString(k + "name", m.name)
             .putInt(k + "ram", m.ramMb)
+            .putInt(k + "cpus", m.cpus)
             .putBoolean(k + "reverseScroll", m.reverseScroll)
             .putBoolean(k + "verboseBoot", m.verboseBoot)
             .putInt(k + "trackpad", m.trackpadPercent)

@@ -86,6 +86,8 @@ pub struct RenderPipeline {
     /// Keys 9 and 10: `depthAttachmentPixelFormat` and `stencilAttachmentPixelFormat` (0 for none).
     pub depth_format: u32,
     pub stencil_format: u32,
+    /// Key 4: `rasterSampleCount` (0 where unset: one sample). Maps draws its map with 4.
+    pub raster_samples: u32,
     /// Root keys not known yet, with their values: the pipeline is made without them (logged).
     pub unknown: Vec<(u8, u32)>,
 }
@@ -236,6 +238,7 @@ pub fn decode(data: &[u8]) -> Result<Pipeline, Error> {
                         }
                     }
                     8 => p.color_attachments = color_attachments(&t, v as usize)?,
+                    4 => p.raster_samples = v,
                     9 => p.depth_format = v,
                     10 => p.stencil_format = v,
                     _ => p.unknown.push((k, v)),

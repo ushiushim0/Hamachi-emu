@@ -26,8 +26,11 @@
     <string name="settings_running_note">この Mac は実行中です。メモリ、起動、GPU ドライバの設定は次に起動したときに反映されます。アダプティブ画面サイズと入力設定はすぐ反映されます。</string>
     <string name="settings_section_name">名前</string>
     <string name="settings_name_hint">名前</string>
-    <string name="settings_section_memory">メモリ</string>
+    <string name="settings_section_memory">メモリと CPU</string>
     <string name="settings_macos_memory">macOS のメモリ</string>
+    <string name="settings_macos_cpus">macOS の CPU コア数</string>
+    <string name="settings_cpus_value">%d コア</string>
+    <string name="settings_cpus_note">次の起動から反映されます。コアを増やして速くなるのは、macOS 側で同時に動く処理があるときだけです。電池の消費と発熱も増えます。標準は %d です。</string>
     <string name="settings_memory_note">この端末のメモリ %1$d GB のうち、Android と GPU の分を残す必要があります。多すぎると Android が Mac を強制終了します。推奨: %2$d GB。</string>
     <string name="settings_section_display">画面</string>
     <string name="settings_resolution">解像度</string>
