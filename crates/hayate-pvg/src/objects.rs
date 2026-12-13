@@ -1430,6 +1430,9 @@ impl Objects {
                 if r.stencil_format != 0 {
                     d.stencil_format = Some(pixel_format(r.stencil_format)?);
                 }
+                if r.raster_samples > 1 {
+                    d.raster_sample_count = r.raster_samples; // a pass of as many samples refuses a state of one
+                }
                 let label = r.label.clone().unwrap_or_default();
                 if label.is_empty() && env_on!("HV_PVG_TRACE_SIZE") {
                     eprintln!("trace: unlabeled render pipeline: vertex {} fragment {} {r:?}", vertex.name(), fragment.map_or("-", |f| f.name()));

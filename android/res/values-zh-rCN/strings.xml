@@ -26,8 +26,11 @@
     <string name="settings_running_note">此 Mac 正在运行。内存、启动和 GPU 驱动设置将在下次启动时生效；自适应屏幕尺寸和输入设置会立即生效。</string>
     <string name="settings_section_name">名称</string>
     <string name="settings_name_hint">名称</string>
-    <string name="settings_section_memory">内存</string>
+    <string name="settings_section_memory">内存和 CPU</string>
     <string name="settings_macos_memory">macOS 内存</string>
+    <string name="settings_macos_cpus">macOS CPU 核心数</string>
+    <string name="settings_cpus_value">%d 核</string>
+    <string name="settings_cpus_note">下次启动时生效。只有 macOS 中有可并行运行的任务时，增加核心才会更快；同时耗电和发热也会增加。默认：%d。</string>
     <string name="settings_memory_note">本机总内存为 %1$d GB，需要为 Android 和 GPU 预留空间。分配过多可能导致 Android 强制终止 Mac。建议：%2$d GB。</string>
     <string name="settings_section_display">显示</string>
     <string name="settings_resolution">分辨率</string>
