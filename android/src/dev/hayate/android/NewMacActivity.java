@@ -606,6 +606,8 @@ public final class NewMacActivity extends Activity {
             // as it goes, so this costs only what the restore touches.
             int restoreRam = 4096;
             int cpus = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
+            // Storage memory as the new Mac will have it unless chosen (phones with 8 GB or less).
+            Native.setEnv(Machines.ramFileEnv(c, Machines.storageMemoryByDefault(c), restoreRam));
             err = Native.install(dir.getPath(), ipsw.getPath(), new File(dir, "restore").getPath(), restoreRam, cpus, log.getPath());
             if (err != null) throw new Exception(err);
             int done = Native.installDone(), failed = Native.installFailed();

@@ -438,6 +438,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         MacService.start(this, mac.name);
         Native.setEnv("HAYATE_CPUS=" + mac.cpus);
         Native.setEnv("HV_CURSOR_SCALE=" + mac.cursorScale);
+        Native.setEnv(Machines.ramFileEnv(this, mac.storageMemory, ram));
         // Apply selected custom Vulkan driver (e.g. Mesa Turnip via libadrenotools), if configured.
         String drvEnv = GpuDrivers.envForDriver(this, mac.gpuDriverId);
         if (drvEnv != null) Native.setEnv(drvEnv);

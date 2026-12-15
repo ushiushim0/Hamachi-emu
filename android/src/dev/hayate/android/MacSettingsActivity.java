@@ -82,6 +82,11 @@ public final class MacSettingsActivity extends Activity {
                 mac.cpus = v;
                 save();
             });
+        Switch onStorage = Ui.toggleRow(hw, getString(R.string.settings_storage_memory), getString(R.string.settings_storage_memory_note), mac.storageMemory);
+        onStorage.setOnCheckedChangeListener((b, on) -> {
+            mac.storageMemory = on;
+            save();
+        });
         col.addView(hw);
 
         // Display

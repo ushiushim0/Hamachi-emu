@@ -596,7 +596,7 @@ final class Ui {
      */
     static void memoryRow(LinearLayout section, String title, int value, IntSink sink) {
         Context c = section.getContext();
-        final int min = 2048, max = Machines.maxRamMb(c), step = 512;
+        final int min = Machines.MIN_RAM_MB, max = Machines.maxRamMb(c), step = 512;
         final int safe = Machines.safeRamMb(c), caution = Machines.cautionRamMb(c);
         final int nominalGb = Machines.nominalRamGb(c);
         final int steps = Math.max(0, (max - min) / step);
