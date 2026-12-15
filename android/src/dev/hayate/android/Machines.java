@@ -319,8 +319,19 @@ final class Machines {
         }
         if (vmAlive(c)) return dir;
         if (dir.getParentFile() != null && dir.getParentFile().equals(new File(c.getFilesDir(), "machines"))) forget(c, dir);
+        long started = f.lastModified();
         f.delete();
+        try { /* Home says so, with why Android says it ended and the install log to share */
+            String why = ExitInfo.lastSince(c, started);
+            Files.write(installStoppedFile(c).toPath(), (why != null ? why : "").getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
         return null;
+    }
+
+    /** There when an install was cut short by its process ending, until the user dismisses Home's note. */
+    static File installStoppedFile(Context c) {
+        return new File(c.getFilesDir(), "install-stopped");
     }
 
     // ---- The running Mac (the session runs in its own process, ":vm") ----

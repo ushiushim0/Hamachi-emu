@@ -83,6 +83,10 @@ public final class HomeActivity extends Activity {
             getString(installing != null ? R.string.home_installing_open : R.string.home_new_mac),
             17, btnFg);
 
+        if (installing == null && Machines.installStoppedFile(this).exists()) {
+            list.addView(installStoppedNote());
+            Ui.spacer(list, 12);
+        }
         if (emptyList) {
             TextView empty = Ui.text(this, getString(R.string.home_empty), 14, Ui.DIM);
             empty.setPadding(Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20));
@@ -98,6 +102,34 @@ public final class HomeActivity extends Activity {
             if (list.getChildCount() > 0) cp.topMargin = Ui.dp(this, 12);
             list.addView(vmRow(m, isRunning, running), cp);
         }
+    }
+
+    /** The last install's process ended mid-way (a crash): what happened, and its log to share. */
+    private View installStoppedNote() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+        c.setBackground(Ui.outline(Ui.SURFACE, (Ui.BAD & 0x00ffffff) | 0x66000000, 1.5f, Ui.R_CARD));
+        TextView t = Ui.text(this, getString(R.string.home_install_stopped), 16, Ui.BAD);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(t);
+        String why = "";
+        try {
+            why = new String(java.nio.file.Files.readAllBytes(Machines.installStoppedFile(this).toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+        } catch (Exception ignored) {
+        }
+        TextView b = Ui.text(this, (why.isEmpty() ? "" : why + "\n") + getString(R.string.home_install_stopped_body), 13.5f, Ui.DIM);
+        b.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
+        c.addView(b);
+        c.addView(Ui.button(this, R.drawable.ic_share, getString(R.string.logs_share_install), Ui.CARD_ALT,
+            v -> LogShare.share(this, "install.log")),
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        Ui.spacer(c, 8);
+        c.addView(Ui.button(this, R.drawable.ic_check, getString(R.string.home_install_stopped_dismiss), Ui.CARD_ALT, v -> {
+            Machines.installStoppedFile(this).delete();
+            refresh();
+        }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return c;
     }
 
     private View vmRow(Machines.Mac m, boolean isRunning, File running) {
