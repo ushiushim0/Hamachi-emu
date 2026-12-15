@@ -260,4 +260,6 @@
     <string name="about_notices">Third-party notices</string>
     <string name="about_legal">Hamachi is not affiliated with or endorsed by Apple. Apple, Mac and macOS are trademarks of Apple Inc. Apple\'s license for macOS allows virtualization only on Apple-branded hardware; you are responsible for following it.</string>
     <string name="home_about">About Hamachi</string>
+    <string name="settings_storage_memory">Use storage as memory</string>
+    <string name="settings_storage_memory_note">Keeps the Mac\'s memory in a file on the phone\'s storage. Android is less likely to close Hamachi when memory runs short, but the Mac is slower and more is written to storage. Takes effect at the next start.</string>
 </resources>

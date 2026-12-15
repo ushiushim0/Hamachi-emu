@@ -260,4 +260,6 @@
     <string name="about_notices">サードパーティのライセンス表示</string>
     <string name="about_legal">Hamachi は Apple とは関係がなく、Apple の承認も受けていません。Apple、Mac、macOS は Apple Inc. の商標です。macOS のライセンスでは、仮想化は Apple ブランドのハードウェア上でのみ認められています。ライセンスの順守は利用者の責任となります。</string>
     <string name="home_about">Hamachi について</string>
+    <string name="settings_storage_memory">ストレージをメモリとして使う</string>
+    <string name="settings_storage_memory_note">Mac のメモリをスマートフォンのストレージ上のファイルに置きます。メモリが足りないときに Android に終了させられにくくなりますが、動作は遅くなり、ストレージへの書き込みが増えます。次回の起動から有効です。</string>
 </resources>

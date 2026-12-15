@@ -29,7 +29,7 @@ $versionName=if($env:HAYATE_VERSION_NAME){$env:HAYATE_VERSION_NAME}else{'0.1.5.1
 $lib=if($env:HAYATE_LIB){$env:HAYATE_LIB}else{Join-Path $repo 'target\aarch64-linux-android\release\libhayate.so'}
 if(-not (Test-Path $lib)){ throw "no ${lib}: cargo build --release --target aarch64-linux-android -p hayate-android" }
 $reims=if($env:HAYATE_REIMS_LIB){$env:HAYATE_REIMS_LIB}else{Join-Path $dev 'henge-android\henge-03\build\android-apk\lib\arm64-v8a\libreims_vgpu.so'}
-$out=Join-Path $repo 'build\android-apk'
+$out=if($env:HAYATE_OUT){$env:HAYATE_OUT}else{Join-Path $repo 'build\android-apk'}
 if(Test-Path $out){ Remove-Item -LiteralPath $out -Recurse -Force }
 foreach($d in 'gen','classes','dex','lib\arm64-v8a'){ New-Item -ItemType Directory -Force -Path (Join-Path $out $d) | Out-Null }
 

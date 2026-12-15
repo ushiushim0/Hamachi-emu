@@ -47,6 +47,9 @@ final class Machines {
         boolean reverseScroll, verboseBoot;
         /** How many times bigger than macOS draws it the pointer is shown (1 to 4; HV_CURSOR_SCALE). */
         int cursorScale;
+        /** The Mac's memory in a file on the phone's storage ({@link #ramFileEnv}): slower, but
+         *  Android does not count it as Hamachi's memory. On unless chosen on phones with 8 GB or less. */
+        boolean storageMemory;
 
         Mac(File dir) {
             this.dir = dir;
@@ -108,6 +111,26 @@ final class Machines {
         return c.getSharedPreferences("machines", Context.MODE_PRIVATE);
     }
 
+    /** The least memory a Mac gets: macOS 27 is unusable with less. */
+    static final int MIN_RAM_MB = 3072;
+
+    /** Storage memory is on unless chosen on phones with 8 GB or less. */
+    static boolean storageMemoryByDefault(Context c) {
+        return nominalRamGb(c) <= 8;
+    }
+
+    /**
+     * The engine's HV_RAM_FILE: a file in the app's storage when {@code onStorage} and there is room
+     * for all of the Mac's memory and 1 GB more (the engine removes the file at once; it goes away with
+     * the process), else "memfd", memory Android counts as Hamachi's.
+     */
+    static String ramFileEnv(Context c, boolean onStorage, int ramMb) {
+        File f = new File(c.getFilesDir(), "mac-memory");
+        f.delete(); // left by a Mac that was killed before the engine removed it
+        if (onStorage && c.getFilesDir().getUsableSpace() > ((long) ramMb + 1024) << 20) return "HV_RAM_FILE=" + f.getAbsolutePath();
+        return "HV_RAM_FILE=memfd";
+    }
+
     static long deviceRamMb(Context c) {
         android.app.ActivityManager am = c.getSystemService(android.app.ActivityManager.class);
         android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
@@ -151,12 +174,12 @@ final class Machines {
     static int maxRamMb(Context c) {
         long dev = deviceRamMb(c);
         long reserve = Math.min(3584L, Math.max(2048L, dev * 30 / 100));
-        return Math.max(2048, floor512(dev - reserve));
+        return Math.max(MIN_RAM_MB, floor512(dev - reserve));
     }
 
     /** The largest safe amount (green). */
     static int safeRamMb(Context c) {
-        return Math.max(2048, Math.min(maxRamMb(c), floor512(deviceRamMb(c) * 36 / 100)));
+        return Math.max(MIN_RAM_MB, Math.min(maxRamMb(c), floor512(deviceRamMb(c) * 36 / 100)));
     }
 
     /** The largest amount that works with care (yellow). */
@@ -170,7 +193,7 @@ final class Machines {
 
     /** Default guest RAM: the safe amount, at most 4 GB, at least 2 GB. */
     static int defaultRamMb(Context c) {
-        return Math.max(2048, Math.min(4096, safeRamMb(c)));
+        return Math.max(MIN_RAM_MB, Math.min(4096, safeRamMb(c)));
     }
 
     /**
@@ -236,7 +259,8 @@ final class Machines {
         String k = dir.getAbsolutePath() + "/";
         Mac m = new Mac(dir);
         m.name = p.getString(k + "name", dir.getName());
-        m.ramMb = Math.max(2048, Math.min(p.getInt(k + "ram", defaultRamMb(c)), maxRamMb(c)));
+        m.ramMb = Math.max(MIN_RAM_MB, Math.min(p.getInt(k + "ram", defaultRamMb(c)), maxRamMb(c)));
+        m.storageMemory = p.getBoolean(k + "storageMemory", storageMemoryByDefault(c));
         m.cpus = Math.max(1, Math.min(p.getInt(k + "cpus", defaultCpus()), maxCpus()));
         m.reverseScroll = p.getBoolean(k + "reverseScroll", false);
         m.verboseBoot = p.getBoolean(k + "verboseBoot", false);
@@ -254,6 +278,7 @@ final class Machines {
         prefs(c).edit()
             .putString(k + "name", m.name)
             .putInt(k + "ram", m.ramMb)
+            .putBoolean(k + "storageMemory", m.storageMemory)
             .putInt(k + "cpus", m.cpus)
             .putBoolean(k + "reverseScroll", m.reverseScroll)
             .putBoolean(k + "verboseBoot", m.verboseBoot)
