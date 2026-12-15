@@ -19,6 +19,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -102,9 +104,11 @@ final class GpuDrivers {
         final long sizeBytes;
         final boolean recommended;
         final String notes;
+        /** The SHA-256 GitHub lists for the file (hex), or "" for files uploaded before it listed them. */
+        final String sha256;
 
         OnlineDriver(String id, String repo, String title, String assetName, String version,
-                     String downloadUrl, long sizeBytes, boolean recommended, String notes) {
+                     String downloadUrl, long sizeBytes, boolean recommended, String notes, String sha256) {
             this.id = id;
             this.repo = repo;
             this.title = title;
@@ -114,6 +118,7 @@ final class GpuDrivers {
             this.sizeBytes = sizeBytes;
             this.recommended = recommended;
             this.notes = notes;
+            this.sha256 = sha256;
         }
     }
 
@@ -363,12 +368,21 @@ final class GpuDrivers {
             if (code != 200) throw new IOException("HTTP " + code);
             long total = conn.getContentLengthLong();
             if (total <= 0) total = drv.sizeBytes;
+            MessageDigest sha;
+            try {
+                sha = MessageDigest.getInstance("SHA-256");
+            } catch (NoSuchAlgorithmException e) {
+                throw new IOException(e);
+            }
+            long got = 0;
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[32768];
                 long done = 0;
                 int lastPct = -1, r;
                 while ((r = in.read(buf)) != -1) {
                     out.write(buf, 0, r);
+                    sha.update(buf, 0, r);
+                    got += r;
                     done += r;
                     if (total > 0 && progress != null) {
                         int pct = (int) Math.min(99, done * 100 / total);
@@ -379,6 +393,11 @@ final class GpuDrivers {
                     }
                 }
             }
+            /* The file must be the one GitHub lists, byte for byte: a driver runs inside the Mac's process. */
+            if (drv.sizeBytes > 0 && got != drv.sizeBytes) throw new IOException("The download is incomplete (" + got + " of " + drv.sizeBytes + " bytes).");
+            String hex = hex(sha.digest());
+            if (!drv.sha256.isEmpty() && !drv.sha256.equalsIgnoreCase(hex))
+                throw new IOException("The download does not match the SHA-256 GitHub lists for it; it was not installed.");
             try (FileInputStream fis = new FileInputStream(tmp)) {
                 InstalledDriver installed = installFromZipStream(c, fis, drv.id, drv.title, drv.repo);
                 if (progress != null) progress.onProgress(100);
@@ -471,6 +490,8 @@ final class GpuDrivers {
                     String url = a.optString("browser_download_url", "");
                     if (url.isEmpty()) continue;
                     long size = a.optLong("size", 0);
+                    String digest = a.optString("digest", "");
+                    String sha256 = digest.startsWith("sha256:") ? digest.substring(7) : "";
 
                     boolean rec = isRecommendedFor(gpu, repo, lower);
                     if (!isRelevantFor(gpu, repo, lower)) continue;
@@ -478,7 +499,7 @@ final class GpuDrivers {
                     String id = sanitizeId(repo.replace('/', '_') + "_" + stripExt(assetName));
                     String title = stripExt(assetName).replace('_', ' ');
                     String notes = repo + " · " + Ui.bytes(size);
-                    out.add(new OnlineDriver(id, repo, title, assetName, tag, url, size, rec, notes));
+                    out.add(new OnlineDriver(id, repo, title, assetName, tag, url, size, rec, notes, sha256));
                 }
             }
         } catch (Exception e) {
@@ -498,7 +519,7 @@ final class GpuDrivers {
                     o.getString("id"), o.getString("repo"), o.getString("title"),
                     o.getString("assetName"), o.optString("version", ""),
                     o.getString("downloadUrl"), o.optLong("sizeBytes", 0),
-                    o.optBoolean("recommended", false), o.optString("notes", "")
+                    o.optBoolean("recommended", false), o.optString("notes", ""), o.optString("sha256", "")
                 ));
             }
             return out;
@@ -521,6 +542,7 @@ final class GpuDrivers {
                 o.put("sizeBytes", d.sizeBytes);
                 o.put("recommended", d.recommended);
                 o.put("notes", d.notes);
+                o.put("sha256", d.sha256);
                 arr.put(o);
             }
             Files.write(f.toPath(), arr.toString().getBytes(StandardCharsets.UTF_8));
@@ -563,6 +585,12 @@ final class GpuDrivers {
                 || (!lowerAsset.contains("710-720") && !lowerAsset.contains("8g2"));
         }
         return true;
+    }
+
+    private static String hex(byte[] b) {
+        StringBuilder s = new StringBuilder(b.length * 2);
+        for (byte x : b) s.append(String.format(Locale.US, "%02x", x & 0xff));
+        return s.toString();
     }
 
     private static HttpURLConnection openGet(String urlStr) throws IOException {
