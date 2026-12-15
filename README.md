@@ -61,11 +61,11 @@ The in-app installer lists every Apple silicon `VirtualMac2,1` restore image pub
 
 ## Building
 
-Windows, PowerShell and Git Bash, no Gradle: see [docs/BUILDING.md](docs/BUILDING.md). The engine is built from [Henge's `hamachi` branch](https://github.com/ushiushim0/Henge/tree/hamachi) and the GPU uses [metal2vulkan's `hamachi` branch](https://github.com/ushiushim0/metal2vulkan/tree/hamachi); both hold the changes Hamachi made to them.
+Windows, PowerShell and Git Bash, no Gradle: see [docs/BUILDING.md](docs/BUILDING.md). The engine is built from [hamachi-engine](https://github.com/ushiushim0/hamachi-engine/tree/hamachi) (`hamachi` branch) and the GPU uses [metal2vulkan's `hamachi` branch](https://github.com/ushiushim0/metal2vulkan/tree/hamachi); both hold the changes Hamachi made to them.
 
 ## How it works
 
-- **CPU:** A JIT translates and executes the guest's ARM64 code (using the engine from the Henge project).
+- **CPU:** A JIT translates and executes the guest's ARM64 code (hamachi-engine, Hamachi's C engine, forked from Henge).
 - **GPU:** A paravirtual GPU (`hayate-pvg`) translates the guest's Metal command stream to Vulkan via `metal2vulkan`.
 - **Devices:** Virtio devices provide virtual hardware to the guest.
 - **In-app installer:** Restores macOS the same way Apple's Virtualization.framework does — booting the boot ROM in DFU mode, running `idevicerestore` over virtual USB, and personalizing the restore with Apple's signing server.
@@ -85,7 +85,7 @@ Hamachi is licensed under the **GNU General Public License v3.0 or later** (`GPL
 
 Hamachi builds on the work of several open-source projects (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details):
 
-- [Henge](https://github.com/Leviidev/Henge) — ARM64 macOS virtualization/emulation engine and restore stack integration (Hamachi's changes: [ushiushim0/Henge `hamachi`](https://github.com/ushiushim0/Henge/tree/hamachi))
+- [Henge](https://github.com/Leviidev/Henge) — ARM64 macOS virtualization/emulation engine for iOS and restore stack integration; hamachi-engine is a fork of it (Hamachi's changes: [ushiushim0/hamachi-engine `hamachi`](https://github.com/ushiushim0/hamachi-engine/tree/hamachi))
 - [metal2vulkan](https://github.com/steelbrain/metal2vulkan) — Metal-to-Vulkan shader and command translation (Hamachi's changes: [ushiushim0/metal2vulkan `hamachi`](https://github.com/ushiushim0/metal2vulkan/tree/hamachi))
 - `idevicerestore`, `libimobiledevice`, `libplist`, `libirecovery`, `usbmuxd`, `libzip`, `mbedtls` — macOS restore stack
 - [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) — user-mode networking
@@ -126,7 +126,7 @@ Hamachi builds on the work of several open-source projects (see [THIRD_PARTY_NOT
 
 ### ビルド
 
-Windows の PowerShell と Git Bash で、Gradle なしでビルドします。手順は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください。エンジンは [Henge の `hamachi` ブランチ](https://github.com/ushiushim0/Henge/tree/hamachi)、GPU は [metal2vulkan の `hamachi` ブランチ](https://github.com/ushiushim0/metal2vulkan/tree/hamachi) を使います。どちらにも Hamachi が加えた変更が入っています。
+Windows の PowerShell と Git Bash で、Gradle なしでビルドします。手順は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください。エンジンは [hamachi-engine](https://github.com/ushiushim0/hamachi-engine/tree/hamachi)（`hamachi` ブランチ）、GPU は [metal2vulkan の `hamachi` ブランチ](https://github.com/ushiushim0/metal2vulkan/tree/hamachi) を使います。どちらにも Hamachi が加えた変更が入っています。
 
 ### ライセンス
 
@@ -143,7 +143,7 @@ Hamachi のライセンスは **GNU General Public License v3.0 以降**（`GPL-
 
 Hamachi は次のオープンソースプロジェクトの成果をもとにしています（詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
 
-- [Henge](https://github.com/Leviidev/Henge) — ARM64 macOS の仮想化・エミュレーションエンジンと復元処理の統合（Hamachi の変更: [ushiushim0/Henge `hamachi`](https://github.com/ushiushim0/Henge/tree/hamachi)）
+- [Henge](https://github.com/Leviidev/Henge) — iOS 向けの ARM64 macOS 仮想化・エミュレーションエンジンと復元処理の統合。hamachi-engine はこのフォークです（Hamachi の変更: [ushiushim0/hamachi-engine `hamachi`](https://github.com/ushiushim0/hamachi-engine/tree/hamachi)）
 - [metal2vulkan](https://github.com/steelbrain/metal2vulkan) — Metal から Vulkan へのシェーダーとコマンドの変換（Hamachi の変更: [ushiushim0/metal2vulkan `hamachi`](https://github.com/ushiushim0/metal2vulkan/tree/hamachi)）
 - `idevicerestore`、`libimobiledevice`、`libplist`、`libirecovery`、`usbmuxd`、`libzip`、`mbedtls` — macOS の復元処理
 - [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) — ユーザーモードのネットワーク

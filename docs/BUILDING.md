@@ -5,7 +5,7 @@ Hamachi is built on Windows (PowerShell and Git Bash), without Gradle. The APK h
 | Part | Built from | Output |
 | --- | --- | --- |
 | GPU replayer (`hayate-pvg`, Metal → Vulkan) | this repository's `crates/` plus [metal2vulkan's `hamachi` branch](https://github.com/ushiushim0/metal2vulkan/tree/hamachi) | `libpvg_vk.a` |
-| Engine (`libhayate.so`: JIT, devices, installer) | [Henge's `hamachi` branch](https://github.com/ushiushim0/Henge/tree/hamachi) (`android/`) | `libhayate.so` + Vulkan driver hooks |
+| Engine (`libhayate.so`: JIT, devices, installer) | [hamachi-engine](https://github.com/ushiushim0/hamachi-engine/tree/hamachi), `hamachi` branch (a fork of Henge) (`android/`) | `libhayate.so` + Vulkan driver hooks |
 | App (Java, resources) | this repository's `android/` | `Hamachi.apk` |
 
 ## Tools
@@ -19,7 +19,7 @@ Hamachi is built on Windows (PowerShell and Git Bash), without Gradle. The APK h
 
 ```powershell
 git clone https://github.com/ushiushim0/Hamachi-emu.git
-git clone --recursive -b hamachi https://github.com/ushiushim0/Henge.git
+git clone --recursive -b hamachi https://github.com/ushiushim0/hamachi-engine.git
 ```
 
 1. The Rust linker: copy `Hamachi-emu\.cargo\config.toml.example` to `.cargo\config.toml` and put your NDK's path in it.
@@ -29,7 +29,7 @@ git clone --recursive -b hamachi https://github.com/ushiushim0/Henge.git
    cargo rustc --release --target aarch64-linux-android -p hayate-pvg --crate-type staticlib
    ```
 
-3. The engine, in `Henge` from Git Bash:
+3. The engine, in `hamachi-engine` from Git Bash:
 
    ```sh
    make -f android/Makefile NDK="$ANDROID_NDK_HOME" B=build/android-app PIC=1 PVG_VK=1 \
@@ -39,7 +39,7 @@ git clone --recursive -b hamachi https://github.com/ushiushim0/Henge.git
 4. The APK, in PowerShell:
 
    ```powershell
-   $env:HAYATE_LIB = "<path>\Henge\build\android-app\libhayate.so"
+   $env:HAYATE_LIB = "<path>\hamachi-engine\build\android-app\libhayate.so"
    .\Hamachi-emu\android\build-apk.ps1
    ```
 
