@@ -191,8 +191,15 @@
     <string name="err_download_failed">下载多次失败。</string>
     <string name="err_server">Apple 服务器返回了 %1$d。</string>
     <string name="err_rom">无法从 Apple 获取启动 ROM。手机是否已联网？</string>
-    <string name="err_restore_failed">恢复失败。日志为应用文件中的 install.log。</string>
+    <string name="err_restore_failed">恢复失败。</string>
     <string name="err_stopped">恢复过程中 Mac 停止了。</string>
+    <string name="err_share_log">请点下方的“分享安装日志”发给开发者（GitHub Issue 或 Reddit），日志里有原因。</string>
+    <string name="home_install_stopped">上次安装意外中断</string>
+    <string name="home_install_stopped_body">Hamachi 在安装 macOS 时关闭了。安装日志记录了原因，请分享给开发者。</string>
+    <string name="home_install_stopped_dismiss">关闭</string>
+    <string name="exit_low_memory">Android 为释放内存停止了 Hamachi（当时占用 %1$d MB）。请减小 Mac 的内存，或关闭其他应用。</string>
+    <string name="exit_crashed">Hamachi 崩溃了（信号 %1$d）。</string>
+    <string name="exit_crashed_app">Hamachi 崩溃了。</string>
     <string name="service_installing_title">正在为 %1$s 安装 macOS</string>
     <string name="mem_legend">绿色至 %1$s · 黄色至 %2$s · 红色至 %3$s（本机 %4$d GB）</string>
     <string name="mem_safe">安全：为 Android 和 GPU 留有足够内存。</string>

@@ -191,8 +191,15 @@
     <string name="err_download_failed">다운로드가 계속 실패했습니다.</string>
     <string name="err_server">Apple 서버가 %1$d을(를) 반환했습니다.</string>
     <string name="err_rom">Apple에서 부팅 ROM을 가져오지 못했습니다. 인터넷에 연결되어 있나요?</string>
-    <string name="err_restore_failed">복원에 실패했습니다. 로그는 앱 파일의 install.log입니다.</string>
+    <string name="err_restore_failed">복원에 실패했습니다.</string>
     <string name="err_stopped">복원 중에 Mac이 멈췄습니다.</string>
+    <string name="err_share_log">아래의 \'설치 로그 공유\'로 개발자에게 보내 주세요(GitHub Issue 또는 Reddit). 원인을 알 수 있습니다.</string>
+    <string name="home_install_stopped">지난 설치가 예기치 않게 중단되었습니다</string>
+    <string name="home_install_stopped_body">macOS를 설치하는 중에 Hamachi가 종료되었습니다. 설치 로그에 원인이 있으니 개발자에게 공유해 주세요.</string>
+    <string name="home_install_stopped_dismiss">닫기</string>
+    <string name="exit_low_memory">Android가 메모리를 확보하려고 Hamachi를 중지했습니다(%1$d MB 사용 중). Mac의 메모리를 줄이거나 다른 앱을 닫아 주세요.</string>
+    <string name="exit_crashed">Hamachi가 비정상 종료되었습니다(시그널 %1$d).</string>
+    <string name="exit_crashed_app">Hamachi가 비정상 종료되었습니다.</string>
     <string name="service_installing_title">%1$s에 macOS 설치 중</string>
     <string name="mem_legend">초록 %1$s까지 · 노랑 %2$s까지 · 빨강 %3$s까지 (이 기기 %4$d GB)</string>
     <string name="mem_safe">안전: Android와 GPU에 충분한 메모리가 남습니다.</string>

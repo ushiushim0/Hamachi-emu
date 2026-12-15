@@ -546,17 +546,51 @@ public final class NewMacActivity extends Activity {
         }
     }
 
+    /** A line in install.log (the engine appends its own after the app's). */
+    private static void logLine(Context c, String line) {
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(c.getFilesDir(), "install.log"), true)) {
+            out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** The last line of install.log that says what went wrong ("ERROR: ..." from the restore), or "". */
+    private static String lastError(Context c) {
+        File log = new File(c.getFilesDir(), "install.log");
+        String found = "";
+        try (RandomAccessFile in = new RandomAccessFile(log, "r")) {
+            long len = in.length(), start = Math.max(0, len - (256 << 10));
+            byte[] b = new byte[(int) (len - start)];
+            in.seek(start);
+            in.readFully(b);
+            for (String line : new String(b, StandardCharsets.UTF_8).split("\n")) {
+                String t = line.trim();
+                if (t.startsWith("ERROR") || t.contains("error:") || t.startsWith("hengevm: signal")) found = t;
+            }
+        } catch (Exception ignored) {
+        }
+        return found.length() > 300 ? found.substring(0, 300) + "…" : found;
+    }
+
     private static void install(Context c, Job j, int ramMb, int diskGb, boolean keepImage) {
         File dir = null;
+        try { /* a new log: what was asked, then each step; a failure before the engine starts is in it too */
+            Files.write(new File(c.getFilesDir(), "install.log").toPath(), ("Hamachi install: " + j.release.name() + ", " + ramMb
+                + " MB RAM, " + diskGb + " GB disk, " + new java.util.Date() + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
         try {
             dir = Machines.newDir(c, j.name);
             Files.write(Machines.installingFile(c).toPath(), dir.getAbsolutePath().getBytes(StandardCharsets.UTF_8));
+            Machines.installStoppedFile(c).delete();
             File ipsw = j.release.local(c);
             boolean downloaded = ipsw == null;
             if (ipsw == null) ipsw = download(c, j);
             if (j.cancelled) throw new Exception(c.getString(R.string.err_cancelled));
+            logLine(c, "hamachi: " + (downloaded ? "downloaded " : "using ") + ipsw.getName() + " (" + (ipsw.length() >> 20) + " MB)");
             j.at(ST_PREPARE, -1, c.getString(R.string.inst_rom_detail), -1);
             File rom = rom(c);
+            logLine(c, "hamachi: boot ROM ready (" + rom.length() + " bytes)");
             j.at(ST_PREPARE, -1, c.getString(R.string.inst_preparing), -1);
             String err = Native.makeMachine(dir.getPath(), diskGb);
             if (err != null) throw new Exception(err);
@@ -576,12 +610,17 @@ public final class NewMacActivity extends Activity {
                 int step = Native.installStep();
                 double p = Native.installProgress();
                 if (step == done) break;
-                if (step == failed) throw new Exception(c.getString(R.string.err_restore_failed));
+                if (step == failed) {
+                String why = lastError(c);
+                throw new Exception(c.getString(R.string.err_restore_failed) + (why.isEmpty() ? "" : "\n" + why) + "\n" + c.getString(R.string.err_share_log));
+            }
                 if (j.cancelled) throw new Exception(c.getString(R.string.err_cancelled));
                 if (Native.state() != Native.RUNNING) {
                     for (int i = 0; i < 90 && Native.installStep() != done; i++) Thread.sleep(1000);
                     if (Native.installStep() == done) break;
-                    throw new Exception(c.getString(R.string.err_stopped));
+                    String why = Native.stopReason(), last = lastError(c);
+                    throw new Exception(c.getString(R.string.err_stopped) + (why.isEmpty() ? "" : " (" + why + ")")
+                        + (last.isEmpty() ? "" : "\n" + last) + "\n" + c.getString(R.string.err_share_log));
                 }
                 int stage = stageOf(Math.max(0, step));
                 boolean measured = step >= 2 && p > 0.01 && p < 1;
@@ -602,6 +641,9 @@ public final class NewMacActivity extends Activity {
             j.ok = true;
         } catch (Exception e) {
             if (Native.running()) Native.stop();
+            java.io.StringWriter trace = new java.io.StringWriter();
+            e.printStackTrace(new java.io.PrintWriter(trace));
+            logLine(c, "hamachi: the install failed: " + trace);
             if (dir != null) Machines.forget(c, dir);
             Machines.installingFile(c).delete();
             j.message = e.getMessage() != null ? e.getMessage() : e.toString();

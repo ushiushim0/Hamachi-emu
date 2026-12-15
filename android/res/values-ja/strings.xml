@@ -191,8 +191,15 @@
     <string name="err_download_failed">ダウンロードが何度も失敗しました。</string>
     <string name="err_server">Apple のサーバーがエラー %1$d を返しました。</string>
     <string name="err_rom">Apple から起動 ROM を取得できませんでした。インターネットに接続されていますか？</string>
-    <string name="err_restore_failed">復元に失敗しました。ログはアプリのファイル内の install.log にあります。</string>
+    <string name="err_restore_failed">復元に失敗しました。</string>
     <string name="err_stopped">復元中に Mac が停止しました。</string>
+    <string name="err_share_log">下の「インストールのログを共有」から開発者に送ってください（GitHub の Issue や Reddit）。原因がわかります。</string>
+    <string name="home_install_stopped">前回のインストールが途中で止まりました</string>
+    <string name="home_install_stopped_body">macOS のインストール中に Hamachi が終了しました。インストールログに原因が残っているので、開発者に共有してください。</string>
+    <string name="home_install_stopped_dismiss">閉じる</string>
+    <string name="exit_low_memory">Android がメモリ確保のために Hamachi を停止しました（%1$d MB 使用中）。Mac のメモリを減らすか、他のアプリを閉じてください。</string>
+    <string name="exit_crashed">Hamachi がクラッシュしました（シグナル %1$d）。</string>
+    <string name="exit_crashed_app">Hamachi がクラッシュしました。</string>
     <string name="service_installing_title">%1$s に macOS をインストール中</string>
     <string name="mem_legend">緑 %1$s まで · 黄 %2$s まで · 赤 %3$s まで（この端末 %4$d GB）</string>
     <string name="mem_safe">安全：Android と GPU に十分なメモリが残ります。</string>

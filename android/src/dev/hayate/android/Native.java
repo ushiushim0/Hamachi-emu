@@ -61,6 +61,9 @@ final class Native {
     /** One of the states above. */
     static native int state();
 
+    /** Why the Mac stopped, in a few words ("" while it runs). */
+    static native String stopReason();
+
     /** Frames shown so far. */
     static native long frames();
 

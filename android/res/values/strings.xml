@@ -191,8 +191,15 @@
     <string name="err_download_failed">The download kept failing.</string>
     <string name="err_server">Apple\'s server answered %1$d.</string>
     <string name="err_rom">The boot ROM could not be fetched from Apple. Is the phone online?</string>
-    <string name="err_restore_failed">The restore failed. Its log is install.log in the app\'s files.</string>
+    <string name="err_restore_failed">The restore failed.</string>
     <string name="err_stopped">The Mac stopped during the restore.</string>
+    <string name="err_share_log">Tap “Share the install log” below and send it to the developer (GitHub issue or Reddit): it says why.</string>
+    <string name="home_install_stopped">The last install stopped unexpectedly</string>
+    <string name="home_install_stopped_body">Hamachi closed while it was installing macOS. The install log says why: please share it with the developer.</string>
+    <string name="home_install_stopped_dismiss">Dismiss</string>
+    <string name="exit_low_memory">Android stopped Hamachi to free memory (it was using %1$d MB). Try a smaller memory size for the Mac, or close other apps.</string>
+    <string name="exit_crashed">Hamachi crashed (signal %1$d).</string>
+    <string name="exit_crashed_app">Hamachi crashed.</string>
     <string name="service_installing_title">Installing macOS on %1$s</string>
     <string name="mem_legend">Green up to %1$s · yellow up to %2$s · red up to %3$s (this phone: %4$d GB)</string>
     <string name="mem_safe">Safe: leaves Android and the GPU enough memory.</string>

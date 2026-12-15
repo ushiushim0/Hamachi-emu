@@ -51,7 +51,7 @@ final class LogShare {
             }
             main.post(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
-                if (uris.size() <= 1) {
+                if (uris.isEmpty()) { /* the report alone still says how the Mac's process last ended */
                     Toast.makeText(a, R.string.logs_none, Toast.LENGTH_LONG).show();
                     return;
                 }
@@ -106,6 +106,8 @@ final class LogShare {
         s.append("CPU cores: ").append(Runtime.getRuntime().availableProcessors()).append('\n');
         s.append("Memory: ").append(mi.totalMem >> 20).append(" MB, ").append(mi.availMem >> 20).append(" MB free\n");
         s.append("Free storage: ").append(c.getFilesDir().getUsableSpace() >> 20).append(" MB\n");
+        String exits = ExitInfo.recent(c, 5);
+        if (!exits.isEmpty()) s.append("How the Mac's process last ended (Android's record):\n").append(exits);
         return s.toString();
     }
 }
