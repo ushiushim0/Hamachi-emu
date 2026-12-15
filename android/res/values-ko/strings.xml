@@ -223,6 +223,7 @@
     <string name="stage_left">약 %1$d분 남음</string>
     <string name="inst_headline">%2$d단계 중 %1$d단계 · 전체 약 %3$d분 남음(예상)</string>
     <string name="menu_fit_screen">화면 맞추기</string>
+    <string name="menu_fit_fixed">화면 크기가 고정되어 있습니다. 창에 맞추려면 이 Mac의 설정에서 디스플레이를 변경하세요.</string>
     <string name="fit_above_keyboard">화면을 키보드 위에 맞췄습니다</string>
     <string name="fit_whole_window">화면을 창 전체에 맞췄습니다</string>
     <string name="nav_back">뒤로</string>
@@ -239,4 +240,24 @@
     <string name="logs_share_install">설치 로그 공유</string>
     <string name="logs_subject">Hamachi 로그</string>
     <string name="logs_none">아직 공유할 로그가 없습니다.</string>
+    <string name="about_title">Hamachi 정보</string>
+    <string name="about_version">버전 %1$s (%2$d)</string>
+    <string name="about_tagline">ARM64 Android 휴대폰과 태블릿에서 macOS를</string>
+    <string name="about_section_look">화면</string>
+    <string name="about_theme">테마</string>
+    <string name="about_theme_system">시스템</string>
+    <string name="about_theme_dark">다크</string>
+    <string name="about_theme_light">라이트</string>
+    <string name="about_section_info">Hamachi</string>
+    <string name="about_developer">개발자</string>
+    <string name="about_source">소스 코드(GitHub)</string>
+    <string name="about_report">문제 신고</string>
+    <string name="about_releases">릴리스</string>
+    <string name="about_section_parts">구성 요소와 라이선스</string>
+    <string name="about_engine">엔진: hamachi-engine(Henge 포크)</string>
+    <string name="about_gpu">GPU: metal2vulkan</string>
+    <string name="about_license">라이선스: GPL-3.0-or-later</string>
+    <string name="about_notices">서드파티 라이선스 고지</string>
+    <string name="about_legal">Hamachi는 Apple과 관련이 없으며 Apple의 승인을 받지 않았습니다. Apple, Mac, macOS는 Apple Inc.의 상표입니다. macOS 라이선스는 Apple 브랜드 하드웨어에서만 가상화를 허용하며, 이를 지키는 것은 사용자의 책임입니다.</string>
+    <string name="home_about">Hamachi 정보</string>
 </resources>

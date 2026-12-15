@@ -61,15 +61,17 @@ final class SessionMenu {
         lastFrames = -1;
     }
 
-    void show(String name, long startedAt, boolean running, int touchMode, Actions act) {
+    /** {@code above}: pixels at the bottom the keyboard and key bar cover; {@code canFit}: the Mac's screen
+     *  follows the window (with a fixed size, "Fit screen" has nothing to do and is greyed). */
+    void show(String name, long startedAt, boolean running, int touchMode, int above, boolean canFit, Actions act) {
         hide();
         shade = new FrameLayout(a);
-        shade.setBackgroundColor(0x70000000);
+        shade.setBackgroundColor(0x40000000);
         shade.setOnClickListener(v -> hide());
 
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.round(0xf80c0f1a, 24));
+        panel.setBackground(Ui.round((Ui.PAGE & 0x00ffffff) | 0xeb000000, 24));
         panel.setPadding(Ui.dp(a, 16), Ui.dp(a, 14), Ui.dp(a, 16), Ui.dp(a, 12));
         panel.setClickable(true);
         panel.setElevation(Ui.dp(a, 12));
@@ -106,10 +108,16 @@ final class SessionMenu {
 
         LinearLayout tiles2 = new LinearLayout(a);
         tiles2.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 12));
-        tiles2.addView(tile(R.drawable.ic_fit_screen, a.getString(R.string.menu_fit_screen), Ui.TEXT, v -> {
+        View fit = tile(R.drawable.ic_fit_screen, a.getString(R.string.menu_fit_screen), Ui.TEXT, v -> {
+            if (!canFit) {
+                android.widget.Toast.makeText(a, R.string.menu_fit_fixed, android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
             hide();
             act.fitScreen();
-        }), tileParams(false));
+        });
+        if (!canFit) fit.setAlpha(0.35f);
+        tiles2.addView(fit, tileParams(false));
         tiles2.addView(tile(R.drawable.ic_settings, a.getString(R.string.menu_settings), Ui.TEXT, v -> {
             hide();
             act.settings();
@@ -134,10 +142,15 @@ final class SessionMenu {
             panel.addView(rows);
         }
 
+        // Above the keyboard and the dock; when that leaves too little height, it scrolls.
+        android.widget.ScrollView box = new android.widget.ScrollView(a);
+        box.setVerticalScrollBarEnabled(false);
+        box.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        box.addView(panel);
         int w = Math.min(Ui.dp(a, 356), root.getWidth() - Ui.dp(a, 24));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-        lp.setMargins(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 62));
-        shade.addView(panel, lp);
+        lp.setMargins(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 62) + above);
+        shade.addView(box, lp);
         shade.setAlpha(0f);
         root.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         shade.animate().alpha(1f).setDuration(100).start();
