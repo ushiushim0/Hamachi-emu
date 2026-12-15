@@ -17,11 +17,19 @@ import java.util.List;
 final class KeyBar extends HorizontalScrollView {
     private final List<TextView> mods = new ArrayList<>();
     private final List<Integer> modCodes = new ArrayList<>();
+    /** Called on every touch (the session screen brings its faded controls back). */
+    Runnable wake;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (wake != null) wake.run();
+        return super.dispatchTouchEvent(e);
+    }
 
     KeyBar(Context c) {
         super(c);
         setHorizontalScrollBarEnabled(false);
-        setBackground(Ui.topHairline(0xf00a0a0e, Ui.BORDER));
+        setBackground(Ui.topHairline(0xb30a0d16, 0x40ffffff));
 
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);

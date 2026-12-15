@@ -223,6 +223,7 @@
     <string name="stage_left">剩余约 %1$d 分钟</string>
     <string name="inst_headline">第 %1$d / %2$d 步 · 总共剩余约 %3$d 分钟（估计）</string>
     <string name="menu_fit_screen">适配画面</string>
+    <string name="menu_fit_fixed">屏幕尺寸已固定。如需随窗口调整，请在此 Mac 的设置中更改“显示”。</string>
     <string name="fit_above_keyboard">画面已适配到键盘上方</string>
     <string name="fit_whole_window">画面已适配到整个窗口</string>
     <string name="nav_back">返回</string>
@@ -239,4 +240,24 @@
     <string name="logs_share_install">分享安装日志</string>
     <string name="logs_subject">Hamachi 日志</string>
     <string name="logs_none">还没有可分享的日志。</string>
+    <string name="about_title">关于 Hamachi</string>
+    <string name="about_version">版本 %1$s (%2$d)</string>
+    <string name="about_tagline">在 ARM64 Android 手机和平板上运行 macOS</string>
+    <string name="about_section_look">外观</string>
+    <string name="about_theme">主题</string>
+    <string name="about_theme_system">跟随系统</string>
+    <string name="about_theme_dark">深色</string>
+    <string name="about_theme_light">浅色</string>
+    <string name="about_section_info">Hamachi</string>
+    <string name="about_developer">开发者</string>
+    <string name="about_source">源代码（GitHub）</string>
+    <string name="about_report">报告问题</string>
+    <string name="about_releases">版本发布</string>
+    <string name="about_section_parts">组件与许可证</string>
+    <string name="about_engine">引擎：hamachi-engine（Henge 的分支）</string>
+    <string name="about_gpu">GPU：metal2vulkan</string>
+    <string name="about_license">许可证：GPL-3.0-or-later</string>
+    <string name="about_notices">第三方许可声明</string>
+    <string name="about_legal">Hamachi 与 Apple 无关，也未获得 Apple 认可。Apple、Mac 和 macOS 是 Apple Inc. 的商标。macOS 的许可仅允许在 Apple 品牌硬件上虚拟化，遵守许可是用户的责任。</string>
+    <string name="home_about">关于 Hamachi</string>
 </resources>

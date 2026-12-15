@@ -80,6 +80,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         WindowManager.LayoutParams wl = getWindow().getAttributes();
         wl.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         getWindow().setAttributes(wl);
+        Ui.sessionTheme(); // over the Mac's screen, the controls stay dark in either theme
         Ui.styleWindow(this, 0xff000000);
 
         root = new FrameLayout(this) {
@@ -164,6 +165,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
         floating.add(keyBar);
         floating.add(controlDock);
+        keyBar.wake = this::wakeControls;
+        main.postDelayed(dimControls, 3000);
 
         // The soft keyboard goes over the display, which keeps its size (resizing it as the keyboard
         // comes and goes was slow); the key bar and the control dock ride above the keyboard.
@@ -173,6 +176,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             int ime = insets.isVisible(WindowInsets.Type.ime()) ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
             if (ime != imeBottom) {
                 imeBottom = ime;
+                if (ime == 0) fittedAboveIme = 0;
+                if (sessionMenu != null && sessionMenu.showing()) sessionMenu.hide();
+                wakeControls();
                 updateFloatingOffsets();
                 root.post(this::panAboveKeyboard);
             }
@@ -196,11 +202,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** Flat sharp translucent floating dock for keyboard & session menu icons. */
     private LinearLayout buildControlDock() {
-        LinearLayout dock = new LinearLayout(this);
+        LinearLayout dock = new LinearLayout(this) {
+            @Override
+            public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+                wakeControls();
+                return super.dispatchTouchEvent(e);
+            }
+        };
         dock.setOrientation(LinearLayout.HORIZONTAL);
         dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setBackgroundColor(0xe6151519);
-        dock.setElevation(Ui.dp(this, 4));
+        dock.setBackground(Ui.round(0x99101320, 14));
         dock.setFocusable(false);
 
         dock.addView(dockButton(R.drawable.ic_keyboard, getString(R.string.menu_keyboard), v -> display.toggleKeyboard()));
@@ -218,6 +229,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         });
         return dock;
+    }
+
+    /** The dock and key bar fade to half after a few seconds untouched, so the Mac shows through. */
+    private final Runnable dimControls = () -> {
+        controlDock.animate().alpha(0.45f).setDuration(400).start();
+        keyBar.animate().alpha(0.75f).setDuration(400).start();
+    };
+
+    private void wakeControls() {
+        controlDock.animate().cancel();
+        keyBar.animate().cancel();
+        controlDock.setAlpha(1f);
+        keyBar.setAlpha(1f);
+        main.removeCallbacks(dimControls);
+        main.postDelayed(dimControls, 3000);
     }
 
     private FrameLayout dockButton(int iconRes, String desc, View.OnClickListener click) {
@@ -294,20 +320,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /**
-     * With the soft keyboard open, the display slides up (it keeps its size: resizing is slow) as far
-     * as it takes for the Mac's pointer, where the text being typed usually is, and a little below it
-     * to show above the keyboard and the key bar; with the keyboard closed, back down.
+     * With the soft keyboard open, the whole Mac screen shrinks (a view transform: its surface keeps
+     * its size, so nothing is reallocated) to fit, width and height, in what the keyboard and the key
+     * bar leave, at the top; with the keyboard closed, back to full size.
      */
     private void panAboveKeyboard() {
-        float shift = 0;
-        if (imeBottom > 0 && display.getHeight() > 0) {
-            int visible = root.getHeight() - imeBottom - (keyBar.getVisibility() == View.VISIBLE ? keyBar.getHeight() : 0);
-            float pointer = display.getTop() + (float) display.pointerMacY * display.getHeight() / Math.max(1, display.macH);
-            float want = pointer + Ui.dp(this, 96) - visible;
-            float most = display.getBottom() - visible;
-            shift = Math.max(0, Math.min(want, most));
+        float scale = 1, shift = 0;
+        int w = display.getWidth(), h = display.getHeight();
+        if (imeBottom > 0 && fittedAboveIme == 0 && w > 0 && h > 0) {
+            int bar = keyBar.getVisibility() == View.VISIBLE ? keyBar.getHeight() : 0;
+            int availH = root.getHeight() - imeBottom - bar, availW = root.getWidth();
+            scale = Math.max(0.2f, Math.min(1f, Math.min((float) availH / h, (float) availW / w)));
+            shift = -display.getTop();
         }
-        display.animate().translationY(-shift).setDuration(180).start();
+        display.setPivotX(w / 2f);
+        display.setPivotY(0);
+        display.animate().scaleX(scale).scaleY(scale).translationY(shift).setDuration(180).start();
     }
 
     /** The display in the Mac's screen's shape, as large as it fits above the key bar. */
@@ -519,6 +547,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = Ui.dp(this, 16);
+            lp.bottomMargin = Ui.dp(this, 12);
             bootPanel.addView(bootHomeBtn, 2, lp);
         }
     }
@@ -576,6 +605,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void setKeyBar(boolean on) {
         keyBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        wakeControls();
         root.requestLayout();
         root.post(this::updateFloatingOffsets);
     }
@@ -589,7 +619,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         String name = mac != null ? mac.name : "Mac";
-        sessionMenu.show(name, startedAt, !ended && Native.running(), display.mode, new SessionMenu.Actions() {
+        wakeControls();
+        int above = imeBottom + (keyBar.getVisibility() == View.VISIBLE ? keyBar.getHeight() : 0);
+        boolean canFit = mac != null && mac.adaptiveDisplay && mac.screen != Machines.SCREEN_WIDE;
+        sessionMenu.show(name, startedAt, !ended && Native.running(), display.mode, above, canFit, new SessionMenu.Actions() {
             @Override
             public void keyboard() {
                 display.toggleKeyboard();
@@ -679,6 +712,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }
             }
             if (in.hasExtra("px")) display.pointerAt(in.getIntExtra("px", 0), in.getIntExtra("py", 0));
+            if (in.getBooleanExtra("menu", false)) menu();
             if (in.hasExtra("ime")) {
                 if (in.getBooleanExtra("ime", true) != display.keyboardShown()) display.toggleKeyboard();
             }

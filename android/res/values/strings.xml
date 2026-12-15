@@ -223,6 +223,7 @@
     <string name="stage_left">About %1$d min left</string>
     <string name="inst_headline">Step %1$d of %2$d · about %3$d min left in all (estimate)</string>
     <string name="menu_fit_screen">Fit screen</string>
+    <string name="menu_fit_fixed">The screen size is fixed. To have it follow the window, change Display in this Mac\'s settings.</string>
     <string name="fit_above_keyboard">Screen fitted above the keyboard</string>
     <string name="fit_whole_window">Screen fitted to the window</string>
     <string name="nav_back">Back</string>
@@ -239,4 +240,24 @@
     <string name="logs_share_install">Share the install log</string>
     <string name="logs_subject">Hamachi logs</string>
     <string name="logs_none">No logs to share yet.</string>
+    <string name="about_title">About Hamachi</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_tagline">macOS on ARM64 Android phones and tablets</string>
+    <string name="about_section_look">Look</string>
+    <string name="about_theme">Theme</string>
+    <string name="about_theme_system">System</string>
+    <string name="about_theme_dark">Dark</string>
+    <string name="about_theme_light">Light</string>
+    <string name="about_section_info">Hamachi</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_source">Source code (GitHub)</string>
+    <string name="about_report">Report a problem</string>
+    <string name="about_releases">Releases</string>
+    <string name="about_section_parts">Parts and licenses</string>
+    <string name="about_engine">Engine: hamachi-engine (a fork of Henge)</string>
+    <string name="about_gpu">GPU: metal2vulkan</string>
+    <string name="about_license">License: GPL-3.0-or-later</string>
+    <string name="about_notices">Third-party notices</string>
+    <string name="about_legal">Hamachi is not affiliated with or endorsed by Apple. Apple, Mac and macOS are trademarks of Apple Inc. Apple\'s license for macOS allows virtualization only on Apple-branded hardware; you are responsible for following it.</string>
+    <string name="home_about">About Hamachi</string>
 </resources>

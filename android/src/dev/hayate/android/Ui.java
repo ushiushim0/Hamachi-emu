@@ -11,6 +11,7 @@ import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -47,33 +48,71 @@ import android.widget.TextView;
  * one main action on a screen, the sliders and the switches.
  */
 final class Ui {
-    static final int PAGE = 0xff0c0f1a;
-    static final int SURFACE = 0xff161b2b;
-    static final int CARD = SURFACE;
-    static final int CARD_ALT = 0xff1f2538;
-    static final int CARD_PRESSED = 0xff262e45;
-    static final int BORDER = 0xff2b3349;
-    static final int HAIRLINE = 0xff232a3e;
+    // The palette: dark (indigo night) or light (rice paper), chosen by applyTheme before a screen is built.
+    static int PAGE, SURFACE, CARD, CARD_ALT, CARD_PRESSED, BORDER, HAIRLINE;
     /** A chosen option among several (segments, chips): lighter indigo, not the coral of the main action. */
-    static final int SELECTED = 0xff3a4566;
+    static int SELECTED;
+    static int TEXT, DIM, FAINT;
+    static int PRIMARY_BG, PRIMARY_FG;
+    static int ACCENT, GOOD, WARN, BAD, BAD_SOFT;
+    /** Ripples on cards and pages (RIPPLE_LIGHT) and on the coral main action (RIPPLE_DARK). */
+    static int RIPPLE_LIGHT, RIPPLE_DARK = 0x26000000;
+    /** Switch and slider tracks when off, and a switch's thumb when off. */
+    static int TRACK, THUMB_OFF;
+    static int ZONE_GREEN, ZONE_YELLOW, ZONE_RED;
+    static boolean dark = true;
 
-    static final int TEXT = 0xfff3f1ec;
-    static final int DIM = 0xff9ca2b4;
-    static final int FAINT = 0xff6a7189;
+    static final int THEME_SYSTEM = 0, THEME_DARK = 1, THEME_LIGHT = 2;
 
-    static final int PRIMARY_BG = 0xfff28c7c;
-    static final int PRIMARY_FG = 0xff2a100c;
+    static {
+        palette(true);
+    }
 
-    static final int ACCENT = 0xff86aefc;
-    static final int GOOD = 0xff4fd18b;
-    static final int WARN = 0xfff5b851;
-    static final int BAD = 0xffff6b63;
-    static final int BAD_SOFT = 0xff35181c;
+    private static void palette(boolean d) {
+        dark = d;
+        if (d) {
+            PAGE = 0xff0c0f1a; SURFACE = 0xff161b2b; CARD_ALT = 0xff1f2538; CARD_PRESSED = 0xff262e45;
+            BORDER = 0xff2b3349; HAIRLINE = 0xff232a3e; SELECTED = 0xff3a4566;
+            TEXT = 0xfff3f1ec; DIM = 0xff9ca2b4; FAINT = 0xff6a7189;
+            PRIMARY_BG = 0xfff28c7c; PRIMARY_FG = 0xff2a100c;
+            ACCENT = 0xff86aefc; GOOD = 0xff4fd18b; WARN = 0xfff5b851; BAD = 0xffff6b63; BAD_SOFT = 0xff35181c;
+            RIPPLE_LIGHT = 0x22ffffff; TRACK = 0xff2c3550; THUMB_OFF = 0xffb8bdcc;
+        } else {
+            PAGE = 0xfff4f3ef; SURFACE = 0xffffffff; CARD_ALT = 0xffecebe6; CARD_PRESSED = 0xffe2e1da;
+            BORDER = 0xffdcdbd4; HAIRLINE = 0xffe9e8e2; SELECTED = 0xffd9def0;
+            TEXT = 0xff171a26; DIM = 0xff5d6273; FAINT = 0xff8d92a1;
+            PRIMARY_BG = 0xffe8705e; PRIMARY_FG = 0xffffffff;
+            ACCENT = 0xff2f62d0; GOOD = 0xff1d9655; WARN = 0xffb77708; BAD = 0xffd6362d; BAD_SOFT = 0xfffbe6e4;
+            RIPPLE_LIGHT = 0x1a000000; TRACK = 0xffd4d6de; THUMB_OFF = 0xffffffff;
+        }
+        CARD = SURFACE;
+        ZONE_GREEN = GOOD;
+        ZONE_YELLOW = WARN;
+        ZONE_RED = BAD;
+    }
 
-    static final int RIPPLE_LIGHT = 0x22ffffff;
-    static final int RIPPLE_DARK = 0x26000000;
+    /** The theme the user chose (Settings in the About screen): system, dark or light. */
+    static int themeChoice(Context c) {
+        return c.getSharedPreferences("app", Context.MODE_PRIVATE).getInt("theme", THEME_SYSTEM);
+    }
 
-    static final int ZONE_GREEN = GOOD, ZONE_YELLOW = WARN, ZONE_RED = BAD;
+    static void setThemeChoice(Context c, int t) {
+        c.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putInt("theme", t).apply();
+    }
+
+    /** The dark palette, for the session screen whatever the theme. */
+    static void sessionTheme() {
+        palette(true);
+    }
+
+    /** Sets the palette for a screen about to be built: the user's choice, or Android's dark mode. */
+    static void applyTheme(Context c) {
+        int t = themeChoice(c);
+        boolean d = t == THEME_DARK || t == THEME_SYSTEM
+            && (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                != android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        palette(d);
+    }
 
     /** Corner radii (dp): cards, buttons and tiles, small controls; PILL makes a capsule. */
     static final float R_CARD = 20, R_BUTTON = 14, R_SMALL = 10, PILL = 999;
@@ -92,10 +131,7 @@ final class Ui {
         return MEDIUM;
     }
 
-    /**
-     * Enforces dark system bars with light (white) system icons regardless of Android's current
-     * Dark/Light theme mode.
-     */
+    /** System bars in the page's colour, with dark icons on a light page and light icons on a dark one. */
     static void styleWindow(Activity a, int barColor) {
         Window w = a.getWindow();
         w.setStatusBarColor(barColor);
@@ -103,9 +139,9 @@ final class Ui {
         w.getDecorView();
         WindowInsetsController c = w.getInsetsController();
         if (c != null) {
-            c.setSystemBarsAppearance(0,
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            boolean lightBar = Color.luminance(barColor) > 0.5f;
+            c.setSystemBarsAppearance(lightBar ? light : 0, light);
         }
     }
 
@@ -217,6 +253,7 @@ final class Ui {
         }
 
         Page(Activity a, String title, String subtitle, boolean showBack) {
+            applyTheme(a);
             styleWindow(a, PAGE);
             LinearLayout root = new LinearLayout(a);
             root.setOrientation(LinearLayout.VERTICAL);
@@ -418,7 +455,7 @@ final class Ui {
 
     static void styleSwitch(Switch s, Context c) {
         StateListDrawable track = new StateListDrawable();
-        GradientDrawable on = round(PRIMARY_BG, PILL), off = round(0xff2c3550, PILL);
+        GradientDrawable on = round(PRIMARY_BG, PILL), off = round(TRACK, PILL);
         on.setSize(dp(c, 44), dp(c, 26));
         off.setSize(dp(c, 44), dp(c, 26));
         track.addState(new int[] {android.R.attr.state_checked}, on);
@@ -429,7 +466,7 @@ final class Ui {
         thumbOn.setColor(0xffffffff);
         thumbOn.setSize(dp(c, 20), dp(c, 20));
         thumbOff.setShape(GradientDrawable.OVAL);
-        thumbOff.setColor(0xffb8bdcc);
+        thumbOff.setColor(THUMB_OFF);
         thumbOff.setSize(dp(c, 20), dp(c, 20));
         int ins = dp(c, 3);
         StateListDrawable thumb = new StateListDrawable();
@@ -468,7 +505,7 @@ final class Ui {
 
     static void styleSeekBar(SeekBar bar, Context c, int accentColor) {
         int h = dp(c, 5);
-        GradientDrawable bg = round(0xff2c3550, PILL);
+        GradientDrawable bg = round(TRACK, PILL);
         ClipDrawable clip = new ClipDrawable(round(accentColor, PILL), Gravity.START, ClipDrawable.HORIZONTAL);
         LayerDrawable ld = new LayerDrawable(new Drawable[] {bg, clip});
         ld.setId(0, android.R.id.background);
@@ -741,10 +778,15 @@ final class Ui {
         return button(c, 0, s, color, click);
     }
 
+    /** Text on a fill: the coral's own, dark on a light fill, white on a dark or strong one. */
+    static int onColor(int fill) {
+        if (fill == PRIMARY_BG) return PRIMARY_FG;
+        return Color.luminance(fill) > 0.5f ? 0xff171a26 : 0xffffffff;
+    }
+
     static TextView button(Context c, int iconRes, String s, int color, View.OnClickListener click) {
-        boolean lightBg = color == PRIMARY_BG;
-        int fg = lightBg ? PRIMARY_FG : 0xffffffff;
-        int rip = lightBg ? RIPPLE_DARK : RIPPLE_LIGHT;
+        int fg = onColor(color);
+        int rip = color == PRIMARY_BG || Color.luminance(color) > 0.5f ? RIPPLE_DARK : 0x22ffffff;
         TextView b = text(c, s, 14.5f, fg);
         b.setTypeface(MEDIUM);
         b.setGravity(Gravity.CENTER);
@@ -806,7 +848,7 @@ final class Ui {
         ProgressBar p = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         p.setMax(1000);
         ClipDrawable clip = new ClipDrawable(round(PRIMARY_BG, PILL), Gravity.START, ClipDrawable.HORIZONTAL);
-        LayerDrawable ld = new LayerDrawable(new Drawable[] {round(0xff2c3550, PILL), clip});
+        LayerDrawable ld = new LayerDrawable(new Drawable[] {round(TRACK, PILL), clip});
         ld.setId(0, android.R.id.background);
         ld.setId(1, android.R.id.progress);
         p.setProgressDrawable(ld);
@@ -857,8 +899,8 @@ final class Ui {
 
         if (positiveLabel != null && !positiveLabel.isEmpty()) {
             int col = positiveColor == ACCENT || positiveColor == 0 ? PRIMARY_BG : positiveColor;
-            boolean lightBg = col == PRIMARY_BG;
-            TextView pos = text(a, positiveLabel, 14, lightBg ? PRIMARY_FG : 0xffffffff);
+            boolean lightBg = col == PRIMARY_BG || Color.luminance(col) > 0.5f;
+            TextView pos = text(a, positiveLabel, 14, onColor(col));
             pos.setTypeface(MEDIUM);
             pos.setPadding(dp(a, 16), dp(a, 10), dp(a, 16), dp(a, 10));
             pos.setBackground(rippleRound(col, lightBg ? RIPPLE_DARK : RIPPLE_LIGHT, PILL));

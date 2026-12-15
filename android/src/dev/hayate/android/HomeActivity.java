@@ -22,11 +22,30 @@ public final class HomeActivity extends Activity {
     private LinearLayout list;
     private TextView newMac;
     private File installing;
+    /** The palette this screen was built with: a theme change (About, or Android's) rebuilds it. */
+    private boolean builtDark;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Ui.Page page = new Ui.Page(this, getString(R.string.app_name), null, false);
+        builtDark = Ui.dark;
+        // The title, with About (version, developer, theme) on its right.
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        int at = page.column.indexOfChild(page.titleView);
+        page.column.removeView(page.titleView);
+        top.addView(page.titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        android.widget.FrameLayout about = new android.widget.FrameLayout(this);
+        about.setBackground(Ui.rippleRound(Ui.SURFACE, Ui.RIPPLE_LIGHT, Ui.PILL));
+        about.setContentDescription(getString(R.string.home_about));
+        about.addView(Ui.icon(this, R.drawable.ic_info, 20, Ui.TEXT),
+            new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
+        about.setOnClickListener(v -> startActivity(new Intent(this, AboutActivity.class)));
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
+        ap.topMargin = Ui.dp(this, 8);
+        top.addView(about, ap);
+        page.column.addView(top, at);
 
         page.column.addView(Ui.heading(this, getString(R.string.home_section_macs)));
         list = new LinearLayout(this);
@@ -44,8 +63,17 @@ public final class HomeActivity extends Activity {
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) debugOpen(getIntent());
     }
 
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            debugOpen(in);
+            if (in.getStringExtra("debug_open") != null && in.getStringExtra("debug_open").startsWith("theme=")) recreate();
+        }
+    }
+
     /** Debug builds only, for screenshots from adb (no taps there):
-        am start -n dev.hayate.android/.HomeActivity --es debug_open new|settings|gpu */
+        am start -n dev.hayate.android/.HomeActivity --es debug_open new|settings|gpu|about|theme=0..2 */
     private void debugOpen(Intent in) {
         String what = in != null ? in.getStringExtra("debug_open") : null;
         if (what == null) return;
@@ -53,6 +81,8 @@ public final class HomeActivity extends Activity {
         if (what.equals("new")) startActivity(new Intent(this, NewMacActivity.class));
         else if (what.equals("gpu") && !macs.isEmpty())
             startActivity(new Intent(this, GpuDriversActivity.class).putExtra("dir", macs.get(0).dir.getAbsolutePath()));
+        else if (what.equals("about")) startActivity(new Intent(this, AboutActivity.class));
+        else if (what.startsWith("theme=")) Ui.setThemeChoice(this, Integer.parseInt(what.substring(6)));
         else if (what.equals("settings") && !macs.isEmpty())
             startActivity(new Intent(this, MacSettingsActivity.class).putExtra("dir", macs.get(0).dir.getAbsolutePath()));
     }
@@ -60,6 +90,11 @@ public final class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Ui.applyTheme(this);
+        if (Ui.dark != builtDark) {
+            recreate();
+            return;
+        }
         Ui.styleWindow(this, Ui.PAGE);
         refresh();
     }
