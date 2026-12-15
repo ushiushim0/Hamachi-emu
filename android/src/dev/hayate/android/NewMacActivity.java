@@ -600,7 +600,11 @@ public final class NewMacActivity extends Activity {
             mac.ramMb = ramMb;
             Machines.save(c, mac);
             File log = new File(c.getFilesDir(), "install.log");
-            int restoreRam = Math.min(Math.max(ramMb, 2048), 4096);
+            // The restore always gets 4 GB, whatever the Mac will run with: with less, iBootStage2
+            // panics while the restore ramdisk (512 MB) is loaded (issue #1: 2560 MB on a Pad 6).
+            // Henge never runs a Mac with less than 4 GB either. Guest RAM is a memfd the guest fills
+            // as it goes, so this costs only what the restore touches.
+            int restoreRam = 4096;
             int cpus = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
             err = Native.install(dir.getPath(), ipsw.getPath(), new File(dir, "restore").getPath(), restoreRam, cpus, log.getPath());
             if (err != null) throw new Exception(err);
