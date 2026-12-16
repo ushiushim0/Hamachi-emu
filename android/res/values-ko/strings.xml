@@ -252,6 +252,9 @@
     <string name="about_developer">개발자</string>
     <string name="about_source">소스 코드(GitHub)</string>
     <string name="about_report">문제 신고</string>
+    <string name="about_diagnose">이 기기 진단</string>
+    <string name="about_diagnose_note">Hamachi가 사용하는 방식으로 CPU, 메모리, 저장공간을 검사하고 결과를 로그와 함께 공유합니다. 문제 보고에 첨부해 주세요.</string>
+    <string name="about_diagnose_running">기기를 진단하는 중…</string>
     <string name="about_releases">릴리스</string>
     <string name="about_section_parts">구성 요소와 라이선스</string>
     <string name="about_engine">엔진: hamachi-engine(Henge 포크)</string>

@@ -73,7 +73,7 @@ public final class HomeActivity extends Activity {
     }
 
     /** Debug builds only, for screenshots from adb (no taps there):
-        am start -n dev.hayate.android/.HomeActivity --es debug_open new|settings|gpu|about|theme=0..2 */
+        am start -n dev.hayate.android/.HomeActivity --es debug_open new|settings|gpu|about|theme=0..2|diagnose|install=BUILD [--es name N --es env "K=V;K=V"] */
     private void debugOpen(Intent in) {
         String what = in != null ? in.getStringExtra("debug_open") : null;
         if (what == null) return;
@@ -82,6 +82,10 @@ public final class HomeActivity extends Activity {
         else if (what.equals("gpu") && !macs.isEmpty())
             startActivity(new Intent(this, GpuDriversActivity.class).putExtra("dir", macs.get(0).dir.getAbsolutePath()));
         else if (what.equals("about")) startActivity(new Intent(this, AboutActivity.class));
+        else if (what.equals("diagnose")) startActivity(new Intent(this, AboutActivity.class).putExtra("debug_diagnose", true));
+        else if (what.startsWith("install="))
+            startActivity(new Intent(this, NewMacActivity.class).putExtra("debug_install", what.substring(8))
+                .putExtra("name", in.getStringExtra("name")).putExtra("env", in.getStringExtra("env")));
         else if (what.startsWith("theme=")) Ui.setThemeChoice(this, Integer.parseInt(what.substring(6)));
         else if (what.equals("settings") && !macs.isEmpty())
             startActivity(new Intent(this, MacSettingsActivity.class).putExtra("dir", macs.get(0).dir.getAbsolutePath()));

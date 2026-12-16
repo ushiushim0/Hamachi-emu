@@ -252,6 +252,9 @@
     <string name="about_developer">開発元</string>
     <string name="about_source">ソースコード（GitHub）</string>
     <string name="about_report">問題を報告</string>
+    <string name="about_diagnose">この端末を診断</string>
+    <string name="about_diagnose_note">CPU・メモリ・ストレージを Hamachi が使う方法で調べ、結果をログと一緒に共有します。不具合の報告に添えてください。</string>
+    <string name="about_diagnose_running">端末を診断しています…</string>
     <string name="about_releases">リリース</string>
     <string name="about_section_parts">構成部品とライセンス</string>
     <string name="about_engine">エンジン: hamachi-engine（Henge のフォーク）</string>

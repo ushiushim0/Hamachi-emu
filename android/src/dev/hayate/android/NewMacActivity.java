@@ -111,6 +111,7 @@ public final class NewMacActivity extends Activity {
         ramMb = Machines.defaultRamMb(this);
         nameValue = uniqueName();
         chooser();
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) debugInstall(getIntent());
         Context app = getApplicationContext();
         new Thread(() -> {
             if (Catalog.refresh(app)) {
@@ -342,6 +343,21 @@ public final class NewMacActivity extends Activity {
         progress();
         Context app = getApplicationContext();
         new Thread(() -> install(app, j, ram, diskGb, keep), "hamachi-install").start();
+    }
+
+    /** Debug builds only, to run an install from adb (no taps there): am start -n dev.hayate.android/.NewMacActivity
+        --es debug_install BUILD [--es name NAME] [--es env "K=V;K=V"]. The image must be on the phone already. */
+    private static String debugEnv;
+    private void debugInstall(android.content.Intent in) {
+        String build = in != null ? in.getStringExtra("debug_install") : null;
+        if (build == null) return;
+        for (Catalog.Series s : series)
+            for (Catalog.Release r : s.releases)
+                if (r.build.equals(build)) chosen = r;
+        if (chosen == null || !chosen.build.equals(build) || chosen.local(this) == null) return;
+        debugEnv = in.getStringExtra("env");
+        String n = in.getStringExtra("name");
+        start(n != null ? n : nameValue, ramMb, 48, false);
     }
 
     private void alert(String title, String message) {
@@ -608,6 +624,7 @@ public final class NewMacActivity extends Activity {
             int cpus = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
             // Storage memory as the new Mac will have it unless chosen (phones with 8 GB or less).
             Native.setEnv(Machines.ramFileEnv(c, Machines.storageMemoryByDefault(c), restoreRam));
+            if (debugEnv != null) Native.setEnv(debugEnv);
             err = Native.install(dir.getPath(), ipsw.getPath(), new File(dir, "restore").getPath(), restoreRam, cpus, log.getPath());
             if (err != null) throw new Exception(err);
             int done = Native.installDone(), failed = Native.installFailed();
@@ -650,6 +667,10 @@ public final class NewMacActivity extends Activity {
             java.io.StringWriter trace = new java.io.StringWriter();
             e.printStackTrace(new java.io.PrintWriter(trace));
             logLine(c, "hamachi: the install failed: " + trace);
+            try { /* what this phone offers the engine, so the shared install log says it without another step */
+                logLine(c, "hamachi: this phone (About > Check this phone):\n" + Native.diagnose(c.getFilesDir().getPath()));
+            } catch (Throwable ignored) {
+            }
             if (dir != null) Machines.forget(c, dir);
             Machines.installingFile(c).delete();
             j.message = e.getMessage() != null ? e.getMessage() : e.toString();
