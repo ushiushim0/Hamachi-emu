@@ -2,150 +2,210 @@
 
 # Hamachi 🍣
 
-Run Apple silicon macOS (`VirtualMac2,1`) as an app on ARM64 Android phones.
+Hamachi runs real Apple silicon macOS on an Android phone or tablet. You install it from inside the app, straight from Apple's servers, and it runs with GPU acceleration: Safari, YouTube, Maps and the rest of the built-in apps work on the phone in your hand.
 
-Hamachi (**H**ybrid **A**RM **m**acOS **A**rchitecture **C**ompatibility **H**ypervisor **I**nterface) is a Japanese developer's project named after *hamachi* (Japanese yellowtail sushi). Its development name was **Hayate**, which is still used in the source code, libraries, and Android package ID (`dev.hayate.android`).
+It isn't limited to the newest flagships. Any Android 13 device with an ARMv8.2 CPU and a Vulkan GPU is a target, which covers most phones and tablets from 2018 on (see [Which devices](#which-devices)).
 
-The app UI is available in English, Japanese, Korean, and Simplified Chinese.
+The app is in English, Japanese, Korean and Simplified Chinese.
 
 <!-- screenshots -->
 
-## Status
+> Hamachi is new and still rough in places. If something breaks, please [open an issue](../../issues) and attach the install log (the app has a button for it).
 
-Early public release. Expect bugs, rough edges, and missing features — bug reports and issues are welcome.
+## What runs
 
-## Requirements
+The guest is an ordinary `VirtualMac2,1`, the same virtual Mac that Apple's own Virtualization framework creates, so macOS runs unmodified.
 
-- **OS & Architecture:** Android 13 or later (`minSdk 33`), `arm64-v8a` only.
-- **GPU:** Vulkan support required. Tested on Adreno; custom Turnip drivers can be loaded in the app.
-- **Storage:** About 45 GB of free space for installation (the macOS restore image download is ~18–25 GB and can be deleted afterwards; the Mac's disk uses ~20 GB after install and grows as you use it).
-- **Tested device:** Samsung Galaxy Z Fold7 (Snapdragon, Adreno GPU, 12 GB RAM).
+- **Safari and the web.** Browsing works, and YouTube plays at about 30–55 fps.
+- **Built-in apps.** Finder, Maps, Notes, Preview, Terminal, TextEdit and the other apps that come with macOS.
+- **macOS 26 and 27, Liquid Glass included.** The Mac's Metal drawing is translated to Vulkan and runs on the phone's GPU.
 
-## Install
+One gap: you can't sign in to an Apple Account yet, so apps from the App Store can't be installed.
 
-1. Download the APK from [Releases](../../releases) and install it on your phone.
+macOS versions: the installer offers every Apple silicon restore image Apple has published, from macOS 12 Monterey to macOS 27. Tahoe 26.6.2 and 27.2 are the tested ones. GPU acceleration is built for macOS 26 and later; older versions install but have not been tried.
+
+## Which devices
+
+| | Needed |
+|---|---|
+| Android | 13 or later, 64-bit (`arm64-v8a`) |
+| CPU | ARMv8.2 or later with FP16 and dot product. In practice that's Snapdragon 845 (2018) and newer, and other chips of the same generation. |
+| GPU | Vulkan. Adreno is the tested one; on Adreno you can also load a custom Turnip driver from the app. |
+| RAM | 8 GB or more is best. macOS 26 wants 4 GB of its own. |
+| Storage | About 45 GB free while installing, about 20 GB afterwards. |
+
+Newer Arm CPUs have some instructions that older ones lack (SHA-512, SHA-3, complex-number math and a few others). macOS uses them because every Apple chip has them. When your CPU is missing one, Hamachi runs it in software, so these phones still work, a little slower.
+
+Tested so far:
+
+- **Works:** Samsung Galaxy Z Fold7 (Snapdragon 8 Elite, 12 GB).
+- **In progress:** Snapdragon 870 (Xiaomi Pad 6). 0.1.5.3-beta fixes the install stopping partway; we are waiting to hear how it goes.
+- **Not tried yet:** Mali GPUs (Exynos, Tensor, Dimensity). If you have one, please tell us how it goes.
+
+If you're not sure about your phone, **About Hamachi > Check this phone** in the app tests the CPU, memory and storage the way Hamachi uses them, and you can share the result with us.
+
+## Getting started
+
+1. Download the APK from [Releases](../../releases) and install it.
 2. Open Hamachi and tap **New Mac**.
-3. Choose a macOS version, a name, memory size (color-coded as safe, caution, or not recommended based on your phone's RAM), and disk size.
-4. Start the installation. Restoring macOS takes about an hour — keep the app open and your phone plugged in while it finishes.
+3. Pick a macOS version, a name, how much memory to give it and the disk size. The memory choices are colored by what your phone can spare.
+4. Start the install. It takes about an hour. Keep the app open and the phone plugged in.
 
-## Controls
+The restore image (18–25 GB) can be deleted once the Mac is installed.
 
-- **Pointer modes:** Direct touch or trackpad mode.
-- **Gestures:**
-  - Tap: click
-  - Long press: right click
-  - Two-finger drag: scroll
-  - Three-finger tap: show/hide the on-screen keyboard
-- **Special-key bar:** `⌘`, `⌥`, `⌃`, `⇧`, `Esc`, `Tab`, arrow keys, and shortcuts.
-- **External peripherals:** Hardware keyboards and mice are supported.
-- **Menu:** Tap the `⋯` button in the bottom-right corner for session controls and settings. **Fit screen** there moves the Mac's screen above the on-screen keyboard (opening the keyboard alone does not resize anything).
-- **Display:** 16:9 (1920 × 1080) on every phone by default; other sizes are in each Mac's settings.
+## Using the Mac
 
-## Supported macOS versions
+- Touch works two ways: tap where you point, or use the screen as a trackpad.
+- Tap to click, long-press to right-click, drag with two fingers to scroll, and tap with three fingers to show or hide the keyboard.
+- A key bar gives you `⌘` `⌥` `⌃` `⇧`, `Esc`, `Tab`, the arrow keys and common shortcuts.
+- Bluetooth or USB keyboards and mice work too.
+- The `⋯` button at the bottom right holds the session controls and settings. **Fit screen** there moves the Mac above the on-screen keyboard.
+- The screen is 1920 × 1080 (16:9) on every device by default. You can change it in each Mac's settings.
 
-The in-app installer lists every Apple silicon `VirtualMac2,1` restore image published by Apple (macOS 12 Monterey through macOS 27).
+## Good to know
 
-- **Tested:** macOS Tahoe 26.6.2 and macOS 27.2.
-- **Graphics acceleration:** Built for macOS 26 and later. Older versions are offered in the installer but are untested.
-- The version list ships with the app and is refreshed from the public [ipsw.me](https://ipsw.me) catalog of Apple's download links; the restore images themselves come straight from Apple.
-
-## Known limitations
-
-- **Cold-start slowness:** Opening something for the first time (such as a newly launched app or a web page you have not visited yet) is slow because guest code is translated on first run.
-- **Post-setup slowdown:** The first several minutes after completing macOS setup are noticeably slow.
-- **Apple Account:** Signing in to an Apple Account fails.
-- **Single VM:** Only one Mac can run at a time.
-- **Heat:** Phones slow down sharply when hot. Under this load, charging (above all fast charging) can cap the CPU to a fraction of its speed.
-- **Memory:** Give macOS 26 or later at least 4 GB where your phone allows it; with 3 GB it compresses and swaps heavily after login.
-- **Siri:** We recommend leaving Siri (and Apple Intelligence) off in macOS: turn it off during setup or in System Settings. When on, its background work (the "Siri AI" process) can take more than one CPU core and makes apps open noticeably slower.
-
-## Building
-
-Windows, PowerShell and Git Bash, no Gradle: see [docs/BUILDING.md](docs/BUILDING.md). The engine is built from [hamachi-engine](https://github.com/ushiushim0/hamachi-engine/tree/hamachi) (`hamachi` branch) and the GPU uses [metal2vulkan's `hamachi` branch](https://github.com/ushiushim0/metal2vulkan/tree/hamachi); both hold the changes Hamachi made to them.
+- **First runs are slow.** Hamachi translates the Mac's code the first time it runs, so a new app or a page you haven't opened before takes a while. It gets faster after that. The first few minutes after macOS setup are slow for the same reason.
+- **Turn off Siri.** Siri and Apple Intelligence keep a CPU core or more busy in the background. Switch them off during setup or later in System Settings.
+- **Heat.** Phones slow down a lot when they get hot, and charging under this load (fast charging above all) can cut the CPU speed sharply.
+- **Memory.** With 3 GB, macOS 26 and later compress memory and swap heavily after login. Give them 4 GB if your phone allows it.
+- **One Mac at a time.** You can keep several Macs, but only one can run at a time.
 
 ## How it works
 
-- **CPU:** A JIT translates and executes the guest's ARM64 code (hamachi-engine, Hamachi's C engine, forked from Henge).
-- **GPU:** A paravirtual GPU (`hayate-pvg`) translates the guest's Metal command stream to Vulkan via `metal2vulkan`.
-- **Devices:** Virtio devices provide virtual hardware to the guest.
-- **In-app installer:** Restores macOS the same way Apple's Virtualization.framework does — booting the boot ROM in DFU mode, running `idevicerestore` over virtual USB, and personalizing the restore with Apple's signing server.
+- **CPU:** a JIT translates the Mac's ARM64 code and runs it. This is hamachi-engine, a fork of [Henge](https://github.com/Leviidev/Henge).
+- **GPU:** a paravirtual GPU takes the Mac's Metal commands and draws them with Vulkan through `metal2vulkan`.
+- **Devices:** disks, network, input and sound are virtio devices.
+- **Installer:** it restores macOS the way Apple's Virtualization framework does. It starts the boot ROM in DFU mode, runs `idevicerestore` over a virtual USB port, and has the restore signed by Apple's server.
+
+The package ID, `dev.hayate.android`, comes from an earlier name of the project.
+
+## Building
+
+The build runs on Windows with PowerShell and Git Bash, no Gradle. See [docs/BUILDING.md](docs/BUILDING.md). The engine comes from the `hamachi` branch of [hamachi-engine](https://github.com/ushiushim0/hamachi-engine/tree/hamachi), and the GPU translation from the `hamachi` branch of [metal2vulkan](https://github.com/ushiushim0/metal2vulkan/tree/hamachi). Both branches hold Hamachi's changes.
 
 ## License
 
-Hamachi is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for the full license text and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party component licenses and notices.
+GNU General Public License v3.0 or later (`GPL-3.0-or-later`). The full text is in [LICENSE](LICENSE). Licenses and notices for the third-party parts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Disclaimer
 
-- This project is **not affiliated with, endorsed by, or sponsored by Apple Inc.**
-- macOS and the boot ROM are proprietary software owned by Apple Inc. They are **not distributed** by this project; the app downloads them directly from Apple onto the user's device.
-- Apple's macOS Software License Agreement permits virtualization of macOS only on Apple-branded hardware. Users are solely responsible for complying with Apple's license terms.
-- This project is **not affiliated with LogMeIn Hamachi**, an unrelated VPN product.
+- Hamachi is **not affiliated with, endorsed by or sponsored by Apple Inc.**
+- macOS and the boot ROM are Apple's proprietary software. This project does **not distribute** them; the app downloads them from Apple directly to your device.
+- Apple's macOS license allows macOS to be virtualized only on Apple-branded hardware. Following Apple's license terms is your responsibility.
+- Hamachi has nothing to do with **LogMeIn Hamachi**, the VPN.
 
 ## Credits
 
-Hamachi builds on the work of several open-source projects (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details):
+Hamachi is built on these open-source projects (details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)):
 
-- [Henge](https://github.com/Leviidev/Henge) — ARM64 macOS virtualization/emulation engine for iOS and restore stack integration; hamachi-engine is a fork of it (Hamachi's changes: [ushiushim0/hamachi-engine `hamachi`](https://github.com/ushiushim0/hamachi-engine/tree/hamachi))
-- [metal2vulkan](https://github.com/steelbrain/metal2vulkan) — Metal-to-Vulkan shader and command translation (Hamachi's changes: [ushiushim0/metal2vulkan `hamachi`](https://github.com/ushiushim0/metal2vulkan/tree/hamachi))
-- `idevicerestore`, `libimobiledevice`, `libplist`, `libirecovery`, `usbmuxd`, `libzip`, `mbedtls` — macOS restore stack
-- [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) — user-mode networking
-- [LZFSE](https://github.com/lzfse/lzfse) — compression library
-- [libadrenotools](https://github.com/bylaws/libadrenotools) (`linkernsbypass`) by Billy Laws — custom Adreno/Turnip Vulkan driver loading
+- [Henge](https://github.com/Leviidev/Henge): the ARM64 macOS virtualization engine for iOS and its restore integration. hamachi-engine is a fork of it ([Hamachi's changes](https://github.com/ushiushim0/hamachi-engine/tree/hamachi)).
+- [metal2vulkan](https://github.com/steelbrain/metal2vulkan): Metal to Vulkan shader and command translation ([Hamachi's changes](https://github.com/ushiushim0/metal2vulkan/tree/hamachi)).
+- `idevicerestore`, `libimobiledevice`, `libplist`, `libirecovery`, `usbmuxd`, `libzip`, `mbedtls`: the macOS restore.
+- [libslirp](https://gitlab.freedesktop.org/slirp/libslirp): user-mode networking.
+- [LZFSE](https://github.com/lzfse/lzfse): compression.
+- [libadrenotools](https://github.com/bylaws/libadrenotools) (`linkernsbypass`) by Billy Laws: loading custom Adreno/Turnip Vulkan drivers.
 
 ---
 
 ## 日本語
 
-**Hamachi** は、ARM64 搭載の Android スマートフォン上で Apple シリコン版 macOS（`VirtualMac2,1`）をアプリとして動作させるプロジェクトです。開発名は **Hayate** で、ソースコードやパッケージ ID（`dev.hayate.android`）にはその名前が残っています。初期公開版のため不具合が残っている場合があります。
+**Hamachi** は、Android のスマホやタブレットで本物の Apple シリコン版 macOS を動かすアプリです。macOS はアプリの中から Apple のサーバーを通して直接インストールでき、GPU アクセラレーションも効きます。Safari で Web を見たり、YouTube やマップを開いたりといったことが手元のスマホでできます。
 
-### 動作要件
+最新のハイエンド機だけが対象ではありません。ARMv8.2 以降の CPU と Vulkan 対応の GPU を積んだ Android 13 以降の端末なら対象になります。2018 年ごろ以降のスマホやタブレットの多くがこれに当てはまります（[対応端末](#対応端末)）。
 
-- **OS・CPU:** Android 13 以降（`minSdk 33`）、`arm64-v8a` 専用
-- **GPU:** Vulkan 対応が必要（Adreno で動作確認済み。カスタム Turnip ドライバの読み込みにも対応）
-- **ストレージ:** インストール時に約 45 GB の空き容量が必要（ダウンロードする復元イメージは約 18〜25 GB で完了後に削除可能、インストール後の Mac ディスクは約 20 GB から使用量に応じて増加）
-- **動作確認済み端末:** Galaxy Z Fold7（Snapdragon / Adreno GPU / RAM 12 GB）
-- **画面:** 既定は機種を問わず 16:9（1920 × 1080）。Mac ごとの設定で変更できます。
-- **対応 macOS:** インストーラーは macOS 12 Monterey〜macOS 27 を一覧表示します。動作確認済みは macOS Tahoe 26.6.2 および macOS 27.2 です（GPU アクセラレーションは macOS 26 以降向け）。
+アプリは日本語・英語・韓国語・簡体字中国語に対応しています。
 
-### インストール手順
+> 公開して間もないため、まだ荒削りなところがあります。うまくいかないときは [Issue](../../issues) を立てて、インストールログを添えてください（アプリに共有ボタンがあります）。
+
+### 動くもの
+
+中で動くのは、Apple 純正の仮想化機能が作るものと同じ仮想 Mac（`VirtualMac2,1`）です。macOS には手を加えていません。
+
+- **Safari と Web**: ふつうに閲覧でき、YouTube はおよそ 30〜55 fps で再生できます。
+- **標準アプリ**: Finder、マップ、メモ、プレビュー、ターミナル、テキストエディットなど、macOS に最初から入っているアプリ。
+- **macOS 26・27 と Liquid Glass**: Mac の Metal の描画を Vulkan に変換し、スマホの GPU で描きます。
+
+ただし、Apple アカウントにはまだサインインできないため、App Store のアプリは入れられません。
+
+macOS のバージョンは、Apple が公開している Apple シリコン用の復元イメージ（macOS 12 Monterey〜macOS 27）をすべて選べます。動作を確認したのは Tahoe 26.6.2 と 27.2 です。GPU アクセラレーションは macOS 26 以降向けで、それより前のバージョンはインストールできますが試していません。
+
+### 対応端末
+
+| | 必要なもの |
+|---|---|
+| Android | 13 以降、64 ビット（`arm64-v8a`） |
+| CPU | FP16 とドット積命令を備えた ARMv8.2 以降。目安は Snapdragon 845（2018 年）以降と、同世代のほかのチップ |
+| GPU | Vulkan 対応。確認済みは Adreno で、Adreno ではカスタムの Turnip ドライバも読み込めます |
+| メモリ | 8 GB 以上がおすすめです。macOS 26 だけで 4 GB 使います |
+| ストレージ | インストール中は約 45 GB、インストール後は約 20 GB |
+
+新しい Arm の CPU には、古い CPU にない命令（SHA-512、SHA-3、複素数演算など）があります。Apple のチップにはどれもあるので、macOS はこれらを使います。端末の CPU にない命令は Hamachi がソフトウェアで代わりに実行するので、こうした端末でも、少し遅くはなりますが動きます。
+
+確認の状況:
+
+- **動作確認済み**: Samsung Galaxy Z Fold7（Snapdragon 8 Elite、12 GB）
+- **対応中**: Snapdragon 870（Xiaomi Pad 6）。インストールが途中で止まる問題を 0.1.5.3-beta で直し、結果を待っているところです。
+- **未確認**: Mali GPU の端末（Exynos、Tensor、Dimensity）。お持ちの方はぜひ試してみてください。
+
+自分の端末で動くかわからないときは、アプリの **Hamachi について > この端末を診断** で、CPU・メモリ・ストレージを Hamachi と同じ使い方で調べられます。結果はそのまま共有できます。
+
+### はじめかた
 
 1. [Releases](../../releases) から APK をダウンロードしてインストールします。
-2. Hamachi を開き、**新しい Mac** をタップします。
-3. macOS のバージョン、名前、メモリ容量（端末の RAM に応じて色分け表示されます）、ディスク容量を選んで作成します。
-4. インストールには約 1 時間かかります。完了までアプリを開いたままにし、端末を充電しておいてください。
+2. Hamachi を開いて **新しい Mac** をタップします。
+3. macOS のバージョン、名前、割り当てるメモリ、ディスクの大きさを選びます。メモリの選択肢は、端末の余裕に合わせて色分けされています。
+4. インストールを始めます。1 時間ほどかかるので、アプリを開いたまま充電しておいてください。
 
-### 既知の制限
+復元イメージ（18〜25 GB）は、インストールが終わったら削除できます。
 
-- **初回の遅さ:** 初めて開くもの（はじめて起動するアプリや、まだ開いたことのない Web ページなど）は、Mac のコードを初回に変換するため読み込みが遅くなります。
-- **セットアップ直後の遅さ:** macOS のセットアップ完了後、しばらくの間（数分以上）は動作が重くなります。
-- **Apple アカウント:** Apple アカウントへのサインインはできません。
-- **同時に 1 台:** 同時に起動できる Mac は 1 台だけです。
-- **発熱:** 端末が熱くなると大きく遅くなります。負荷が高い状態での充電（特に急速充電）中は、CPU の速度が大きく制限されることがあります。
-- **メモリ:** macOS 26 以降には、端末が許す範囲で 4 GB 以上を割り当ててください。3 GB ではログイン後にメモリの圧縮とスワップが多発します。
-- **Siri:** macOS の Siri（と Apple Intelligence）は使わないことをおすすめします。セットアップ中か「システム設定」でオフにしてください。オンのままだと、裏で動く処理（「Siri AI」プロセス）が CPU コア 1 個分以上を使い、アプリの起動が目に見えて遅くなります。
+### Mac の操作
+
+- タッチは、触れた場所を直接指す方法と、画面をトラックパッドとして使う方法を選べます。
+- タップでクリック、長押しで右クリック、2 本指のドラッグでスクロール、3 本指のタップでキーボードの表示・非表示です。
+- キーバーには `⌘` `⌥` `⌃` `⇧`、`Esc`、`Tab`、矢印キー、よく使うショートカットがあります。
+- Bluetooth や USB のキーボード・マウスも使えます。
+- 右下の `⋯` ボタンから、セッションの操作と設定を開けます。そこの **画面を合わせる** で、Mac の画面を画面キーボードの上に収められます。
+- 画面は、どの端末でも既定で 1920 × 1080（16:9）です。Mac ごとの設定で変えられます。
+
+### 知っておくとよいこと
+
+- **初回は遅い**: Mac のコードは初めて動くときに変換するので、初めて開くアプリやページは時間がかかります。2 回目からは速くなります。macOS のセットアップ直後の数分が重いのも同じ理由です。
+- **Siri はオフに**: Siri と Apple Intelligence は裏で CPU コア 1 個分以上を使います。セットアップ中か、あとから「システム設定」でオフにしてください。
+- **発熱**: 端末は熱くなると大きく遅くなります。この負荷で充電すると（特に急速充電）、CPU の速度が大きく下がることがあります。
+- **メモリ**: 3 GB だと、macOS 26 以降はログイン後にメモリの圧縮とスワップが多くなります。端末に余裕があれば 4 GB を割り当ててください。
+- **同時に動かせるのは 1 台**: Mac は何台でも作れますが、同時に起動できるのは 1 台だけです。
+
+### しくみ
+
+- **CPU**: Mac の ARM64 コードを JIT で変換して実行します。[Henge](https://github.com/Leviidev/Henge) をフォークした hamachi-engine です。
+- **GPU**: 準仮想化 GPU が Mac の Metal のコマンドを受け取り、`metal2vulkan` を通して Vulkan で描きます。
+- **デバイス**: ディスク、ネットワーク、入力、音声は virtio デバイスです。
+- **インストーラー**: Apple の仮想化機能と同じ手順で復元します。ブート ROM を DFU モードで起動し、仮想 USB 越しに `idevicerestore` を動かして、Apple のサーバーで復元の署名を受けます。
+
+パッケージ ID の `dev.hayate.android` は、以前の名前の名残です。
 
 ### ビルド
 
-Windows の PowerShell と Git Bash で、Gradle なしでビルドします。手順は [docs/BUILDING.md](docs/BUILDING.md)（英語）を参照してください。エンジンは [hamachi-engine](https://github.com/ushiushim0/hamachi-engine/tree/hamachi)（`hamachi` ブランチ）、GPU は [metal2vulkan の `hamachi` ブランチ](https://github.com/ushiushim0/metal2vulkan/tree/hamachi) を使います。どちらにも Hamachi が加えた変更が入っています。
+Windows の PowerShell と Git Bash でビルドします（Gradle は使いません）。手順は [docs/BUILDING.md](docs/BUILDING.md)（英語）にあります。エンジンは [hamachi-engine](https://github.com/ushiushim0/hamachi-engine/tree/hamachi)、GPU の変換は [metal2vulkan](https://github.com/ushiushim0/metal2vulkan/tree/hamachi) の、どちらも `hamachi` ブランチを使います。Hamachi で加えた変更はこれらのブランチにあります。
 
 ### ライセンス
 
-Hamachi のライセンスは **GNU General Public License v3.0 以降**（`GPL-3.0-or-later`）です。全文は [LICENSE](LICENSE)、同梱しているサードパーティ部品のライセンスと表示は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
+GNU General Public License v3.0 以降（`GPL-3.0-or-later`）です。全文は [LICENSE](LICENSE)、同梱しているサードパーティ部品のライセンスと表示は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
 
 ### 免責事項
 
-- 本プロジェクトは **Apple Inc. とは無関係** であり、Apple による承認・後援を受けたものではありません。
-- macOS とブート ROM は Apple Inc. が権利を持つソフトウェアです。本プロジェクトはこれらを **配布していません**。アプリが Apple から利用者の端末へ直接ダウンロードします。
-- Apple の macOS ソフトウェア使用許諾契約では、macOS の仮想化は Apple ブランドのハードウェア上でのみ認められています。使用許諾契約の遵守は利用者自身の責任です。
-- 本プロジェクトは、無関係の VPN 製品である **LogMeIn Hamachi とは関係ありません**。
+- Hamachi は **Apple Inc. とは関係がなく**、Apple の承認や後援も受けていません。
+- macOS とブート ROM は Apple のソフトウェアです。このプロジェクトはこれらを **配布していません**。アプリが Apple から利用者の端末へ直接ダウンロードします。
+- Apple の macOS 使用許諾契約では、macOS の仮想化は Apple ブランドのハードウェア上でのみ認められています。使用許諾契約を守るのは利用者自身の責任です。
+- VPN 製品の **LogMeIn Hamachi** とは関係ありません。
 
 ### クレジット
 
-Hamachi は次のオープンソースプロジェクトの成果をもとにしています（詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+Hamachi は次のオープンソースプロジェクトをもとにしています（詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
 
-- [Henge](https://github.com/Leviidev/Henge) — iOS 向けの ARM64 macOS 仮想化・エミュレーションエンジンと復元処理の統合。hamachi-engine はこのフォークです（Hamachi の変更: [ushiushim0/hamachi-engine `hamachi`](https://github.com/ushiushim0/hamachi-engine/tree/hamachi)）
-- [metal2vulkan](https://github.com/steelbrain/metal2vulkan) — Metal から Vulkan へのシェーダーとコマンドの変換（Hamachi の変更: [ushiushim0/metal2vulkan `hamachi`](https://github.com/ushiushim0/metal2vulkan/tree/hamachi)）
-- `idevicerestore`、`libimobiledevice`、`libplist`、`libirecovery`、`usbmuxd`、`libzip`、`mbedtls` — macOS の復元処理
-- [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) — ユーザーモードのネットワーク
-- [LZFSE](https://github.com/lzfse/lzfse) — 圧縮ライブラリ
-- [libadrenotools](https://github.com/bylaws/libadrenotools)（`linkernsbypass`、Billy Laws 氏）— カスタム Adreno/Turnip Vulkan ドライバの読み込み
+- [Henge](https://github.com/Leviidev/Henge): iOS 向けの ARM64 macOS 仮想化エンジンと、その復元処理。hamachi-engine はこのフォークです（[Hamachi の変更](https://github.com/ushiushim0/hamachi-engine/tree/hamachi)）。
+- [metal2vulkan](https://github.com/steelbrain/metal2vulkan): Metal から Vulkan へのシェーダーとコマンドの変換（[Hamachi の変更](https://github.com/ushiushim0/metal2vulkan/tree/hamachi)）。
+- `idevicerestore`、`libimobiledevice`、`libplist`、`libirecovery`、`usbmuxd`、`libzip`、`mbedtls`: macOS の復元処理。
+- [libslirp](https://gitlab.freedesktop.org/slirp/libslirp): ユーザーモードのネットワーク。
+- [LZFSE](https://github.com/lzfse/lzfse): 圧縮。
+- [libadrenotools](https://github.com/bylaws/libadrenotools)（`linkernsbypass`、Billy Laws 氏）: カスタムの Adreno/Turnip Vulkan ドライバの読み込み。
