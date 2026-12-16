@@ -15,6 +15,10 @@ final class Native {
      */
     static native int start(String dir, int ramMb, String bootArgs, String gpuLib, int width, int height, int widthMm, int heightMm);
 
+    /** A report of what this phone offers the engine (CPU per core, emulated instructions checked against real
+     *  hardware, memory, mappings, the JIT), as text. Starts nothing. {@code dir}: where to try a file mapping. */
+    static native String diagnose(String dir);
+
     /** Engine settings, "NAME=value;NAME=value", before {@link #start}. */
     static native void setEnv(String words);
 

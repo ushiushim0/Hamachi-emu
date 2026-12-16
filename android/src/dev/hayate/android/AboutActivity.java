@@ -66,6 +66,16 @@ public final class AboutActivity extends Activity {
         Ui.addRow(info, link(R.string.about_releases, REPO + "/releases"));
         col.addView(info);
 
+        // For a problem report: what this phone offers the engine, with the logs.
+        LinearLayout check = Ui.card(this);
+        Ui.addRow(check, Ui.iconRow(this, 0, getString(R.string.about_diagnose), null, Ui.TEXT, true, v -> diagnose()));
+        TextView note = Ui.text(this, getString(R.string.about_diagnose_note), 12, Ui.DIM);
+        note.setPadding(0, 0, 0, Ui.dp(this, 12));
+        check.addView(note);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cp.topMargin = Ui.dp(this, 12);
+        col.addView(check, cp);
+
         col.addView(Ui.heading(this, getString(R.string.about_section_parts)));
         LinearLayout parts = Ui.card(this);
         Ui.addRow(parts, link(R.string.about_engine, "https://github.com/ushiushim0/hamachi-engine/tree/hamachi"));
@@ -73,6 +83,13 @@ public final class AboutActivity extends Activity {
         Ui.addRow(parts, link(R.string.about_license, REPO + "/blob/main/LICENSE"));
         Ui.addRow(parts, link(R.string.about_notices, REPO + "/blob/main/THIRD_PARTY_NOTICES.md"));
         col.addView(parts);
+
+        // Debug builds: adb can run the check without the share sheet (am start ... --ez debug_diagnose true).
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            && getIntent().getBooleanExtra("debug_diagnose", false)) {
+            shareAfter = false;
+            diagnose();
+        }
 
         TextView legal = Ui.text(this, getString(R.string.about_legal), 12, Ui.FAINT);
         legal.setPadding(Ui.dp(this, 6), Ui.dp(this, 18), Ui.dp(this, 6), 0);
@@ -83,6 +100,32 @@ public final class AboutActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Ui.styleWindow(this, Ui.PAGE);
+    }
+
+    /** Checks this phone (Native.diagnose, a few seconds) and shares the report with the logs there are. */
+    private boolean diagnosing, shareAfter = true;
+    private void diagnose() {
+        if (diagnosing) return;
+        diagnosing = true;
+        android.widget.Toast.makeText(this, R.string.about_diagnose_running, android.widget.Toast.LENGTH_SHORT).show();
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String report;
+            try {
+                report = Native.diagnose(app.getFilesDir().getPath());
+            } catch (Throwable t) {
+                report = "diagnostics failed: " + t + "\n";
+            }
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(app.getFilesDir(), "diagnostics.txt"))) {
+                out.write(report.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (Exception ignored) {
+            }
+            runOnUiThread(() -> {
+                diagnosing = false;
+                if (isFinishing() || isDestroyed() || !shareAfter) return;
+                LogShare.share(this, "diagnostics.txt", "install.log", "hayate-err.log", "hayate-serial.log");
+            });
+        }, "hamachi-diagnose").start();
     }
 
     private LinearLayout link(int title, String url) {

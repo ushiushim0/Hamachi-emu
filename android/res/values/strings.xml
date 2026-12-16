@@ -252,6 +252,9 @@
     <string name="about_developer">Developer</string>
     <string name="about_source">Source code (GitHub)</string>
     <string name="about_report">Report a problem</string>
+    <string name="about_diagnose">Check this phone</string>
+    <string name="about_diagnose_note">Tests the CPU, memory and storage the way Hamachi uses them, then shares the result with the logs. Useful in a problem report.</string>
+    <string name="about_diagnose_running">Checking this phone…</string>
     <string name="about_releases">Releases</string>
     <string name="about_section_parts">Parts and licenses</string>
     <string name="about_engine">Engine: hamachi-engine (a fork of Henge)</string>

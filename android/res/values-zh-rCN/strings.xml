@@ -252,6 +252,9 @@
     <string name="about_developer">开发者</string>
     <string name="about_source">源代码（GitHub）</string>
     <string name="about_report">报告问题</string>
+    <string name="about_diagnose">诊断此设备</string>
+    <string name="about_diagnose_note">按 Hamachi 的使用方式检测 CPU、内存和存储，并将结果与日志一起分享。报告问题时请附上。</string>
+    <string name="about_diagnose_running">正在诊断此设备…</string>
     <string name="about_releases">版本发布</string>
     <string name="about_section_parts">组件与许可证</string>
     <string name="about_engine">引擎：hamachi-engine（Henge 的分支）</string>
