@@ -162,9 +162,75 @@ final class GpuDrivers {
             else if (model >= 600 && model < 700) family = GpuFamily.ADRENO_6XX;
             else family = GpuFamily.ADRENO_OTHER;
         }
+        // For testing the warning on a phone whose driver is new enough: a file in the app's own
+        // folder (only `run-as` on a debug build can put it there) names the version to act as.
+        File fake = new File("/data/data/dev.hayate.android/files/debug-vk-api");
+        if (fake.isFile()) {
+            try {
+                api = new String(java.nio.file.Files.readAllBytes(fake.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+            } catch (IOException ignored) {
+            }
+        }
         g = new GpuInfo(name, vendor, api, family, model);
         cachedGpu = g;
         return g;
+    }
+
+    /** The Vulkan version the Mac's screen needs: the GPU (pvg-vk) asks for 1.2. */
+    static final int NEED_MAJOR = 1, NEED_MINOR = 2;
+
+    /**
+     * Whether the phone's own Vulkan driver is too old to draw the Mac (it offers less than 1.2).
+     * False when the GPU could not be read: then nothing is known, and no warning is shown.
+     * Call it off the main thread the first time (it creates a Vulkan instance).
+     */
+    static boolean systemDriverTooOld() {
+        GpuInfo g = detectGpu();
+        if (g.vendorId.isEmpty()) return false;
+        String[] p = g.apiVersion.split("\\.");
+        try {
+            int major = Integer.parseInt(p[0]), minor = p.length > 1 ? Integer.parseInt(p[1]) : 0;
+            return major < NEED_MAJOR || (major == NEED_MAJOR && minor < NEED_MINOR);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** systemDriverTooOld() once the GPU has been read; false before (for the main thread). */
+    static boolean cachedTooOld() {
+        return cachedGpu != null && systemDriverTooOld();
+    }
+
+    /** "1.1" from "1.1.128": the version as the warning names it. */
+    static String shortApi(GpuInfo g) {
+        String[] p = g.apiVersion.split("\\.");
+        return p.length >= 2 ? p[0] + "." + p[1] : g.apiVersion;
+    }
+
+    /** Whether this Mac will draw with the phone's own driver, and that driver is too old. */
+    static boolean macCannotDraw(Context c, Machines.Mac mac) {
+        boolean custom = mac.gpuDriverId != null && !mac.gpuDriverId.isEmpty() && envForDriver(c, mac.gpuDriverId) != null;
+        return !custom && systemDriverTooOld();
+    }
+
+    /** The warning's text: what is wrong, and on Adreno the fix (Turnip). */
+    static String tooOldMessage(Context c) {
+        GpuInfo g = detectGpu();
+        boolean adreno = g.family != GpuFamily.NON_ADRENO;
+        return c.getString(adreno ? R.string.vk_old_body_adreno : R.string.vk_old_body_other, shortApi(g));
+    }
+
+    /** A card with the warning: a title in the warning color, then the text. */
+    static android.widget.LinearLayout warningCard(Context c, String body) {
+        android.widget.LinearLayout card = Ui.card(c);
+        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 14), Ui.dp(c, 16), Ui.dp(c, 14));
+        android.widget.TextView t = Ui.text(c, c.getString(R.string.vk_old_title), 15, Ui.WARN);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        card.addView(t);
+        android.widget.TextView b = Ui.text(c, body, 13.5f, Ui.DIM);
+        b.setPadding(0, Ui.dp(c, 6), 0, 0);
+        card.addView(b);
+        return card;
     }
 
     static File driversRoot(Context c) {

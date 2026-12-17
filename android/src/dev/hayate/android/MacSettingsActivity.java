@@ -26,6 +26,7 @@ public final class MacSettingsActivity extends Activity {
 
     private Machines.Mac mac;
     private TextView gpuDriverValue;
+    private LinearLayout gpuWarning;
     private TextView gpuHardwareLine;
     private Ui.Page page;
 
@@ -133,11 +134,16 @@ public final class MacSettingsActivity extends Activity {
         gpuHardwareLine = Ui.tnum(Ui.text(this, getString(R.string.gpu_subtitle_unknown), 12, Ui.FAINT));
         gpuHardwareLine.setPadding(0, Ui.dp(this, 2), 0, 0);
         col.addView(gpuHardwareLine);
+        gpuWarning = new LinearLayout(this);
+        gpuWarning.setOrientation(LinearLayout.VERTICAL);
+        col.addView(gpuWarning);
         new Thread(() -> {
             GpuDrivers.GpuInfo info = GpuDrivers.detectGpu();
+            boolean tooOld = GpuDrivers.systemDriverTooOld();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || gpuHardwareLine == null) return;
                 gpuHardwareLine.setText(info.deviceName + " · Vulkan " + info.apiVersion);
+                showDriverWarning(tooOld);
             });
         }, "hamachi-gpu-detect").start();
 
@@ -256,7 +262,19 @@ public final class MacSettingsActivity extends Activity {
         if (mac != null) {
             mac = Machines.load(this, mac.dir);
             if (gpuDriverValue != null) gpuDriverValue.setText(currentDriverLabel());
+            showDriverWarning(GpuDrivers.cachedTooOld());
         }
+    }
+
+    /** Under the driver row: a warning while this Mac would draw with a driver too old for it. */
+    private void showDriverWarning(boolean systemTooOld) {
+        if (gpuWarning == null) return;
+        gpuWarning.removeAllViews();
+        boolean custom = mac.gpuDriverId != null && !mac.gpuDriverId.isEmpty()
+            && GpuDrivers.envForDriver(this, mac.gpuDriverId) != null;
+        if (!systemTooOld || custom) return;
+        Ui.spacer(gpuWarning, 10);
+        gpuWarning.addView(GpuDrivers.warningCard(this, GpuDrivers.tooOldMessage(this)));
     }
 
     private String currentDriverLabel() {
