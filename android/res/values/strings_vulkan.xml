@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- When the phone's own Vulkan driver is older than the Mac's screen needs (1.2). -->
+<resources>
+    <string name="vk_old_title">This phone\'s GPU driver can\'t show the Mac</string>
+    <string name="vk_old_body_adreno">Its Vulkan version is %1$s, and Hamachi needs 1.2 to draw the Mac\'s screen. macOS still installs and runs, but the screen stays black. On Adreno GPUs the Turnip driver fixes this: in this Mac\'s GPU Drivers, download Turnip and tap Use.</string>
+    <string name="vk_old_body_other">Its Vulkan version is %1$s, and Hamachi needs 1.2 to draw the Mac\'s screen. macOS still installs and runs, but the screen stays black. If you have a Vulkan 1.2 driver for this GPU, you can import it in the Mac\'s GPU Drivers.</string>
+    <string name="vk_old_new_note">You can still make the Mac now. Before you start it, choose a driver under Vulkan driver in its settings.</string>
+    <string name="vk_old_choose">Choose a GPU driver</string>
+    <string name="vk_old_short">Vulkan %1$s: can\'t show the Mac</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- When the phone's own Vulkan driver is older than the Mac's screen needs (1.2). -->
+<resources>
+    <string name="vk_old_title">此设备的 GPU 驱动无法显示 Mac 画面</string>
+    <string name="vk_old_body_adreno">该驱动的 Vulkan 版本为 %1$s，而 Hamachi 绘制 Mac 画面需要 1.2 或更高版本。macOS 仍可安装和运行，但画面会保持黑屏。Adreno GPU 可使用 Turnip 驱动解决：在此 Mac 的“GPU 驱动”中下载 Turnip，然后点按“使用”。</string>
+    <string name="vk_old_body_other">该驱动的 Vulkan 版本为 %1$s，而 Hamachi 绘制 Mac 画面需要 1.2 或更高版本。macOS 仍可安装和运行，但画面会保持黑屏。如果有适用于此 GPU 的 Vulkan 1.2 驱动，可以在 Mac 的“GPU 驱动”中导入。</string>
+    <string name="vk_old_new_note">现在仍可创建 Mac。启动前，请在 Mac 设置的“Vulkan 驱动”中选择驱动。</string>
+    <string name="vk_old_choose">选择 GPU 驱动</string>
+    <string name="vk_old_short">Vulkan %1$s（无法显示 Mac 画面）</string>
+</resources>

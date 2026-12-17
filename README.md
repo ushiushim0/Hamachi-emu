@@ -4,7 +4,7 @@
 
 Hamachi runs real Apple silicon macOS on an Android phone or tablet. You install it from inside the app, straight from Apple's servers, and it runs with GPU acceleration: Safari, YouTube, Maps and the rest of the built-in apps work on the phone in your hand.
 
-It isn't limited to the newest flagships. Any Android 13 device with an ARMv8.2 CPU and a Vulkan GPU is a target, which covers most phones and tablets from 2018 on (see [Which devices](#which-devices)).
+It isn't limited to the newest flagships. Any Android 13 device with an ARMv8.2 CPU and a Vulkan 1.2 GPU is a target, which covers most phones and tablets from 2018 on (see [Which devices](#which-devices)).
 
 The app is in English, Japanese, Korean and Simplified Chinese.
 
@@ -30,9 +30,11 @@ macOS versions: the installer offers every Apple silicon restore image Apple has
 |---|---|
 | Android | 13 or later, 64-bit (`arm64-v8a`) |
 | CPU | ARMv8.2 or later with FP16 and dot product. In practice that's Snapdragon 845 (2018) and newer, and other chips of the same generation. |
-| GPU | Vulkan. Adreno is the tested one; on Adreno you can also load a custom Turnip driver from the app. |
+| GPU | Vulkan 1.2. Adreno is the tested one; on Adreno you can also load a custom Turnip driver from the app. |
 | RAM | 8 GB or more is best. macOS 26 wants 4 GB of its own. |
 | Storage | About 45 GB free while installing, about 20 GB afterwards. |
+
+The GPU driver matters as much as the GPU. Some phones ship a driver that only offers Vulkan 1.1 (the Xiaomi Pad 6's Adreno 650 is one). On those, macOS installs and runs, but the screen stays black. On Adreno, the open-source Turnip driver fixes this: download it in the Mac's **GPU Drivers** and tap **Use**. Hamachi warns you when your phone's own driver is too old, both before you install and in the Mac's settings.
 
 Newer Arm CPUs have some instructions that older ones lack (SHA-512, SHA-3, complex-number math and a few others). macOS uses them because every Apple chip has them. When your CPU is missing one, Hamachi runs it in software, so these phones still work, a little slower.
 
@@ -111,7 +113,7 @@ Hamachi is built on these open-source projects (details in [THIRD_PARTY_NOTICES.
 
 **Hamachi** は、Android のスマホやタブレットで本物の Apple シリコン版 macOS を動かすアプリです。macOS はアプリの中から Apple のサーバーを通して直接インストールでき、GPU アクセラレーションも効きます。Safari で Web を見たり、YouTube やマップを開いたりといったことが手元のスマホでできます。
 
-最新のハイエンド機だけが対象ではありません。ARMv8.2 以降の CPU と Vulkan 対応の GPU を積んだ Android 13 以降の端末なら対象になります。2018 年ごろ以降のスマホやタブレットの多くがこれに当てはまります（[対応端末](#対応端末)）。
+最新のハイエンド機だけが対象ではありません。ARMv8.2 以降の CPU と Vulkan 1.2 対応の GPU を積んだ Android 13 以降の端末なら対象になります。2018 年ごろ以降のスマホやタブレットの多くがこれに当てはまります（[対応端末](#対応端末)）。
 
 アプリは日本語・英語・韓国語・簡体字中国語に対応しています。
 
@@ -135,9 +137,11 @@ macOS のバージョンは、Apple が公開している Apple シリコン用�
 |---|---|
 | Android | 13 以降、64 ビット（`arm64-v8a`） |
 | CPU | FP16 とドット積命令を備えた ARMv8.2 以降。目安は Snapdragon 845（2018 年）以降と、同世代のほかのチップ |
-| GPU | Vulkan 対応。確認済みは Adreno で、Adreno ではカスタムの Turnip ドライバも読み込めます |
+| GPU | Vulkan 1.2 対応。確認済みは Adreno で、Adreno ではカスタムの Turnip ドライバも読み込めます |
 | メモリ | 8 GB 以上がおすすめです。macOS 26 だけで 4 GB 使います |
 | ストレージ | インストール中は約 45 GB、インストール後は約 20 GB |
+
+GPU は、ドライバも大事です。端末によっては、標準のドライバが Vulkan 1.1 までしか対応していません（Xiaomi Pad 6 の Adreno 650 など）。その場合、macOS のインストールや起動はできても、画面は黒いままです。Adreno なら、オープンソースの Turnip ドライバで表示できます。Mac の **GPU ドライバ** で Turnip をダウンロードし、**使用** をタップしてください。端末の標準ドライバが古いときは、インストールの前と Mac の設定で Hamachi が警告します。
 
 新しい Arm の CPU には、古い CPU にない命令（SHA-512、SHA-3、複素数演算など）があります。Apple のチップにはどれもあるので、macOS はこれらを使います。端末の CPU にない命令は Hamachi がソフトウェアで代わりに実行するので、こうした端末でも、少し遅くはなりますが動きます。
 

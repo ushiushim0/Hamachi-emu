@@ -55,6 +55,9 @@ public final class NewMacActivity extends Activity {
         volatile int minutesLeft = -1;
         volatile boolean cancelled, finished, ok;
         volatile String message = "";
+        /** The new Mac's folder, and whether the phone's own driver can't draw it (known at the end). */
+        volatile File dir;
+        volatile boolean vkTooOld;
         final long[] stageStart = new long[STAGES];
 
         Job(Catalog.Release release, String name, boolean local) {
@@ -82,6 +85,8 @@ public final class NewMacActivity extends Activity {
     private int ramMb, diskIndex = 1;
     private boolean keepImage;
     private boolean onChooser;
+    /** The phone's own Vulkan driver is older than the Mac's screen needs (found in the background). */
+    private boolean vkTooOld;
     private Ui.Page currentPage;
 
     // The progress screen's views, one row per stage.
@@ -123,6 +128,13 @@ public final class NewMacActivity extends Activity {
                 });
             }
         }, "hamachi-catalog").start();
+        new Thread(() -> {
+            if (!GpuDrivers.systemDriverTooOld()) return;
+            main.post(() -> {
+                vkTooOld = true;
+                if (onChooser && !isFinishing()) chooser();
+            });
+        }, "hamachi-gpu-detect").start();
     }
 
     @Override
@@ -169,6 +181,10 @@ public final class NewMacActivity extends Activity {
         }
         currentPage = new Ui.Page(this, getString(R.string.new_title), null, true);
         LinearLayout col = currentPage.column;
+        if (vkTooOld) {
+            // Say it before the hour-long install: macOS installs and runs, but shows nothing.
+            col.addView(GpuDrivers.warningCard(this, GpuDrivers.tooOldMessage(this) + "\n\n" + getString(R.string.vk_old_new_note)));
+        }
 
         // Flat sharp series strip
         col.addView(Ui.heading(this, getString(R.string.new_section_macos)));
@@ -525,6 +541,15 @@ public final class NewMacActivity extends Activity {
             msg.setPadding(0, Ui.dp(this, 4), 0, 0);
             box.addView(msg);
             Ui.spacer(box, 16);
+            if (j.ok && j.vkTooOld && j.dir != null) {
+                box.addView(GpuDrivers.warningCard(this, GpuDrivers.tooOldMessage(this)));
+                Ui.spacer(box, 10);
+                File macDir = j.dir;
+                TextView drivers = Ui.button(this, R.drawable.ic_gpu, getString(R.string.vk_old_choose), Ui.SURFACE,
+                    v -> startActivity(new Intent(this, GpuDriversActivity.class).putExtra("dir", macDir.getAbsolutePath())));
+                box.addView(drivers, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                Ui.spacer(box, 10);
+            }
             if (!j.ok) {
                 TextView logs = Ui.button(this, R.drawable.ic_share, getString(R.string.logs_share_install), Ui.SURFACE,
                     v -> LogShare.share(this, "install.log"));
@@ -597,6 +622,7 @@ public final class NewMacActivity extends Activity {
         }
         try {
             dir = Machines.newDir(c, j.name);
+            j.dir = dir;
             Files.write(Machines.installingFile(c).toPath(), dir.getAbsolutePath().getBytes(StandardCharsets.UTF_8));
             Machines.installStoppedFile(c).delete();
             File ipsw = j.release.local(c);
@@ -656,6 +682,7 @@ public final class NewMacActivity extends Activity {
                     + (step >= 2 ? " · " + c.getString(R.string.inst_progress_detail, (int) (p * 100), min) : " · " + c.getString(R.string.inst_minutes, min)), left);
             }
             Files.write(new File(dir, Machines.INSTALLED).toPath(), j.release.name().getBytes(StandardCharsets.UTF_8));
+            j.vkTooOld = GpuDrivers.systemDriverTooOld();
             Machines.deleteTree(new File(dir, "restore"));
             Machines.installingFile(c).delete();
             Native.stop();

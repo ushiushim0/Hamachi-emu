@@ -38,6 +38,7 @@ public final class GpuDriversActivity extends Activity {
     private LinearLayout onlineSec;
     private TextView onlineStatus;
     private TextView refreshBtn;
+    private LinearLayout warnBox;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -51,6 +52,10 @@ public final class GpuDriversActivity extends Activity {
 
         page = new Ui.Page(this, getString(R.string.gpu_title), getString(R.string.gpu_subtitle_unknown), true);
         LinearLayout col = page.column;
+
+        warnBox = new LinearLayout(this);
+        warnBox.setOrientation(LinearLayout.VERTICAL);
+        col.addView(warnBox);
 
         // Installed drivers section
         LinearLayout instHead = sectionHeader(getString(R.string.gpu_section_installed));
@@ -83,6 +88,10 @@ public final class GpuDriversActivity extends Activity {
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 gpu = detected;
+                if (GpuDrivers.systemDriverTooOld()) {
+                    Ui.spacer(warnBox, 8);
+                    warnBox.addView(GpuDrivers.warningCard(this, GpuDrivers.tooOldMessage(this)));
+                }
                 if (page.subtitleView != null) {
                     page.subtitleView.setText(gpu.deviceName + " · Vulkan " + gpu.apiVersion);
                 }
@@ -120,7 +129,9 @@ public final class GpuDriversActivity extends Activity {
         boolean defaultActive = mac.gpuDriverId == null || mac.gpuDriverId.isEmpty();
         Ui.addRow(installedSec, driverRow(
             getString(R.string.settings_gpu_system_default),
-            gpu != null ? gpu.deviceName : "",
+            gpu == null ? "" : GpuDrivers.systemDriverTooOld()
+                ? gpu.deviceName + " · " + getString(R.string.vk_old_short, GpuDrivers.shortApi(gpu))
+                : gpu.deviceName,
             defaultActive,
             false,
             v -> selectDriver(""),

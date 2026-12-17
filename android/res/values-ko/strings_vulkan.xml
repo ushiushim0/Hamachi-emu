@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- When the phone's own Vulkan driver is older than the Mac's screen needs (1.2). -->
+<resources>
+    <string name="vk_old_title">이 기기의 GPU 드라이버로는 Mac 화면을 표시할 수 없습니다</string>
+    <string name="vk_old_body_adreno">이 드라이버의 Vulkan 버전은 %1$s이며, Hamachi가 Mac 화면을 그리려면 1.2 이상이 필요합니다. macOS 설치와 실행은 되지만 화면은 검은색으로 남습니다. Adreno GPU에서는 Turnip 드라이버로 해결할 수 있습니다. 이 Mac의 \"GPU 드라이버\"에서 Turnip을 다운로드한 뒤 \"사용\"을 탭하세요.</string>
+    <string name="vk_old_body_other">이 드라이버의 Vulkan 버전은 %1$s이며, Hamachi가 Mac 화면을 그리려면 1.2 이상이 필요합니다. macOS 설치와 실행은 되지만 화면은 검은색으로 남습니다. 이 GPU용 Vulkan 1.2 드라이버가 있다면 Mac의 \"GPU 드라이버\"에서 가져올 수 있습니다.</string>
+    <string name="vk_old_new_note">Mac은 지금 만들 수 있습니다. 시작하기 전에 Mac 설정의 \"Vulkan 드라이버\"에서 드라이버를 선택하세요.</string>
+    <string name="vk_old_choose">GPU 드라이버 선택</string>
+    <string name="vk_old_short">Vulkan %1$s (Mac 화면을 표시할 수 없음)</string>
+</resources>

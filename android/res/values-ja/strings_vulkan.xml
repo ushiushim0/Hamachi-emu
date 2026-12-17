@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- When the phone's own Vulkan driver is older than the Mac's screen needs (1.2). -->
+<resources>
+    <string name="vk_old_title">この端末の GPU ドライバでは Mac の画面を表示できません</string>
+    <string name="vk_old_body_adreno">このドライバの Vulkan は %1$s で、Hamachi が Mac の画面を描くには 1.2 以上が必要です。macOS のインストールや起動はできますが、画面は黒いままになります。Adreno の GPU なら Turnip ドライバで表示できます。この Mac の「GPU ドライバ」で Turnip をダウンロードして「使用」をタップしてください。</string>
+    <string name="vk_old_body_other">このドライバの Vulkan は %1$s で、Hamachi が Mac の画面を描くには 1.2 以上が必要です。macOS のインストールや起動はできますが、画面は黒いままになります。この GPU 用の Vulkan 1.2 対応ドライバがあれば、Mac の「GPU ドライバ」から読み込めます。</string>
+    <string name="vk_old_new_note">Mac はこのまま作れます。起動する前に、Mac の設定の「Vulkan ドライバ」でドライバを選んでください。</string>
+    <string name="vk_old_choose">GPU ドライバを選ぶ</string>
+    <string name="vk_old_short">Vulkan %1$s（Mac の画面を表示できません）</string>
+</resources>
