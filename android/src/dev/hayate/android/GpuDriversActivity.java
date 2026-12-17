@@ -88,10 +88,6 @@ public final class GpuDriversActivity extends Activity {
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 gpu = detected;
-                if (GpuDrivers.systemDriverTooOld()) {
-                    Ui.spacer(warnBox, 8);
-                    warnBox.addView(GpuDrivers.warningCard(this, GpuDrivers.tooOldMessage(this)));
-                }
                 if (page.subtitleView != null) {
                     page.subtitleView.setText(gpu.deviceName + " · Vulkan " + gpu.apiVersion);
                 }
@@ -127,6 +123,12 @@ public final class GpuDriversActivity extends Activity {
     private void refreshInstalled() {
         installedSec.removeAllViews();
         boolean defaultActive = mac.gpuDriverId == null || mac.gpuDriverId.isEmpty();
+        // The warning, while this Mac would draw with the phone's own driver and it is too old.
+        warnBox.removeAllViews();
+        if (gpu != null && defaultActive && GpuDrivers.systemDriverTooOld()) {
+            Ui.spacer(warnBox, 8);
+            warnBox.addView(GpuDrivers.warningCard(this, GpuDrivers.tooOldMessage(this)));
+        }
         Ui.addRow(installedSec, driverRow(
             getString(R.string.settings_gpu_system_default),
             gpu == null ? "" : GpuDrivers.systemDriverTooOld()
