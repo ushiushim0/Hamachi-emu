@@ -93,6 +93,8 @@ pub struct Counts {
     pub pipelines_kept: u64,
     pub draws: u64,
     pub dispatches: u64,
+    /// Bytes of the buffers its kernels write, kept to compare (`Replay::kernel_outputs`).
+    pub kernel_out_bytes: u64,
     pub passes: u64,
     pub failed_calls: u64,
     /// Passes of copies made blits (`Replay::copy_blits`).
@@ -197,7 +199,14 @@ pub struct Replay {
     /// Plain buffers already synced in the current exec (by ref), so any buffer bound outside `res`
     /// is synced once on first bind too.
     synced_buffers: Vec<u32>,
-    /// HV_PVG_TRACE_TASKS: the exec's {ref, flags}, for the blit trace.
+    /// The current exec's `InFlight::out_ranges` so far.
+    blit_ranges: Vec<(u32, u64, u64)>,
+    /// The current exec's `InFlight::out_kernel` so far.
+    kernel_outs: Vec<KernelOut>,
+    /// The compute encoder's buffers (index, ref, offset), and the indices its kernel writes.
+    kernel_bufs: Vec<(u32, u32, u64)>,
+    kernel_writes: std::sync::Arc<[u32]>,
+    /// The current exec's {ref, flags}.
     cur_res: Vec<(u32, u32)>,
     /// GPU time of the execs completed since the stats line (us), and the longest (us, exec, draws, passes).
     pub gpu: (u64, (u64, u64, u64, u64)),
@@ -263,6 +272,14 @@ pub mod prof {
     }
 }
 
+/// A plain buffer a kernel or a pass (through a texture over it) writes somewhere from `at` on, with the
+/// bytes it held before: only what differs afterwards goes back to the guest's pages.
+struct KernelOut {
+    r: u32,
+    at: u64,
+    before: Vec<u8>,
+}
+
 /// An exec committed and not yet completed: its command buffer, and what goes back to the guest's
 /// pages once the GPU is done with it (`Replay::complete`).
 pub struct InFlight {
@@ -279,6 +296,10 @@ pub struct InFlight {
     /// The display surfaces and plain buffers the exec wrote through a view or a texture over them.
     out_surfaces: Vec<u64>,
     out_buffers: Vec<u32>,
+    /// What its blits wrote into plain buffers: ref, offset, length (see `Replay::blit_wrote`).
+    out_ranges: Vec<(u32, u64, u64)>,
+    /// Plain buffers its kernels and passes write.
+    out_kernel: Vec<KernelOut>,
     used_surfaces: Vec<u64>,
     used_buffers: Vec<u32>,
     dumped: bool,
@@ -341,7 +362,7 @@ impl Replay {
 
     pub fn new(objects: Objects) -> Result<Replay, String> {
         let queue = objects.device().new_command_queue().map_err(|e| format!("queue: {e}"))?;
-        Ok(Replay { last_write: Default::default(), objects, queue, counts: Counts::default(), pipeline_set: false, pass_draws: 0, scan_trace: false, scan_target: None, scan_src: None, copy_pass: false, blit_pass: None, copy_checks: Vec::new(), last_pipeline: 0, pre: PrePass::default(), dump: None, frag_bufs: Default::default(), vert_bufs: Default::default(), label: String::new(), skip_label: String::new(), to_rgba8: None, synced_buffers: Vec::new(), cur_res: Vec::new(), gpu: (0, (0, 0, 0, 0)), at_start: (0, 0), first_target: String::new(), longest_target: String::new() })
+        Ok(Replay { last_write: Default::default(), objects, queue, counts: Counts::default(), pipeline_set: false, pass_draws: 0, scan_trace: false, scan_target: None, scan_src: None, copy_pass: false, blit_pass: None, copy_checks: Vec::new(), last_pipeline: 0, pre: PrePass::default(), dump: None, frag_bufs: Default::default(), vert_bufs: Default::default(), label: String::new(), skip_label: String::new(), to_rgba8: None, synced_buffers: Vec::new(), blit_ranges: Vec::new(), kernel_outs: Vec::new(), kernel_bufs: Vec::new(), kernel_writes: Vec::new().into(), cur_res: Vec::new(), gpu: (0, (0, 0, 0, 0)), at_start: (0, 0), first_target: String::new(), longest_target: String::new() })
     }
 
     fn note<T>(&mut self, what: &str, r: Result<T, metal2vulkan_runtime::Error>) {
@@ -530,9 +551,25 @@ impl Replay {
                 s.copy_out();
             }
         }
-        for b in f.out_buffers {
+        for &b in &f.out_buffers {
             if let Some(o) = self.objects.known(f.task, b) {
                 o.copy_out();
+            }
+        }
+        for &(b, at, len) in &f.out_ranges {
+            if f.out_objects.contains(&b) || f.out_buffers.contains(&b) {
+                continue;
+            }
+            if let Some(o) = self.objects.known(f.task, b) {
+                o.copy_out_range(at, len);
+            }
+        }
+        for k in &f.out_kernel {
+            if f.out_objects.contains(&k.r) || f.out_buffers.contains(&k.r) {
+                continue;
+            }
+            if let Some(o) = self.objects.known(f.task, k.r) {
+                o.copy_out_changed(k.at, &k.before);
             }
         }
     }
@@ -556,9 +593,10 @@ impl Replay {
         }
         // The resources: bit 0 the guest wrote it, bit 1 this exec writes it, bit 2 the guest wants it back after.
         let res: Vec<(u32, u32)> = (0..nres).map(|i| (args[3 + i * 2], args[4 + i * 2])).collect();
-        if trace_tasks(self.counts.execs) {
-            self.cur_res = res.clone();
-        }
+        self.cur_res.clear();
+        self.cur_res.extend_from_slice(&res);
+        self.blit_ranges.clear();
+        self.kernel_outs.clear();
         let mut blit: Option<BlitCommandEncoder> = None;
         let mut sync_after = false;
         self.synced_buffers = synced_buffers;
@@ -722,6 +760,8 @@ impl Replay {
             }
             if e.is_none() && ty == 1 {
                 self.vert_bufs.retain(|&k, _| k < 1000);
+                self.kernel_bufs.clear();
+                self.kernel_writes = Vec::new().into();
                 match cb.compute_command_encoder() {
                     Ok(c) => {
                         e = Some(Encoder::Compute(c));
@@ -908,7 +948,9 @@ impl Replay {
         prof::add(prof::PHASE + 4, t);
         self.note("commit", r);
         let used_buffers = std::mem::take(&mut self.synced_buffers);
-        Some(InFlight { cb, target: std::mem::take(&mut self.first_target), exec: self.counts.execs, draws: self.counts.draws - self.at_start.0, passes: self.counts.passes - self.at_start.1, task, out_objects, out_surfaces, out_buffers, used_surfaces: synced_surfaces, used_buffers, dumped: self.dump.is_some() })
+        let out_ranges = std::mem::take(&mut self.blit_ranges);
+        let out_kernel = std::mem::take(&mut self.kernel_outs);
+        Some(InFlight { cb, target: std::mem::take(&mut self.first_target), exec: self.counts.execs, draws: self.counts.draws - self.at_start.0, passes: self.counts.passes - self.at_start.1, task, out_objects, out_surfaces, out_buffers, out_ranges, out_kernel, used_surfaces: synced_surfaces, used_buffers, dumped: self.dump.is_some() })
     }
 
     /// Writes what the GPU holds of an object back to its guest pages (the guest's synchronize).
@@ -1159,6 +1201,14 @@ impl Replay {
             }
             attach!(d.color_attachments[i], o);
             d.color_attachments[i].clear_color = ClearColor::new(r.f64(o + 0x1c), r.f64(o + 0x24), r.f64(o + 0x2c), r.f64(o + 0x34));
+        }
+        // A color in a texture over a plain buffer: its pixels go back as a kernel's output does.
+        for &rf in color_ref.iter().filter(|&&rf| rf != 0) {
+            if let Some(b) = self.objects.backing(task, rf).buffer {
+                if b != rf {
+                    self.written_from(task, b, 0);
+                }
+            }
         }
         // A pass into a display surface renders without its other colors that neither load nor
         // store and no draw of it writes (`written`, from its records): their texels are undefined
@@ -1790,6 +1840,36 @@ impl Replay {
         self.note("render call", res);
     }
 
+    /// Before a dispatch: the plain buffers its kernel writes, with what they hold (as `blit_wrote`, the
+    /// guest does not say that a kernel writes a shared buffer).
+    fn kernel_outputs(&mut self, task: u32) {
+        if trace_tasks(self.counts.execs) {
+            eprintln!("trace: exec {} task {task} dispatch ({}) writes {:?} buffers {:?}", self.counts.execs, self.label, self.kernel_writes, self.kernel_bufs);
+        }
+        for i in 0..self.kernel_bufs.len() {
+            let (index, r, at) = self.kernel_bufs[i];
+            // A kernel that may write any of them (its reflection refused): a large one is more likely
+            // its input, and copying that for every exec would cost more than the GPU's work.
+            const LARGE: u64 = 16 << 20;
+            let any = self.kernel_writes.len() == crate::objects::ANY_BUFFER as usize;
+            if self.kernel_writes.contains(&index) && !(any && self.objects.known(task, r).is_some_and(|o| o.length > LARGE)) {
+                self.written_from(task, r, at);
+            }
+        }
+    }
+
+    /// The exec writes plain buffer `r` somewhere from `at` on: what it holds now is kept to compare.
+    fn written_from(&mut self, task: u32, r: u32, at: u64) {
+        // Flagged as written: it goes back whole.
+        if self.kernel_outs.iter().any(|k| k.r == r && k.at <= at) || self.cur_res.iter().any(|&(x, f)| x == r && f & 2 != 0) {
+            return;
+        }
+        if let Some(before) = self.objects.known(task, r).and_then(|o| o.copy_held(at)) {
+            self.counts.kernel_out_bytes += before.len() as u64;
+            self.kernel_outs.push(KernelOut { r, at, before });
+        }
+    }
+
     fn compute(&mut self, e: &mut ComputeCommandEncoder, tag: u32, r: &Rec, task: u32) {
         if tag == 208 {
             self.label = self.objects.known(task, r.u32(0)).and_then(|o| o.label.clone()).unwrap_or_default();
@@ -1820,10 +1900,14 @@ impl Replay {
         if !self.pipeline_set && (tag == 200 || tag == 202) {
             return;
         }
+        if tag == 200 || tag == 202 {
+            self.kernel_outputs(task);
+        }
         let res = match tag {
             208 => match self.objects.made(task, r.u32(0)) {
                 Made::Compute(state) => {
                     self.pipeline_set = true;
+                    self.kernel_writes = self.objects.known(task, r.u32(0)).map(|o| o.kernel_writes.clone()).unwrap_or_else(|| Vec::new().into());
                     e.set_compute_pipeline_state(&state)
                 }
                 _ => {
@@ -1837,11 +1921,20 @@ impl Replay {
                 let mut out = Ok(());
                 for i in 0..count {
                     let b = self.buffer_synced(task, r.u32(8 + i as usize * 12));
+                    self.kernel_bufs.retain(|b| b.0 != index + i);
+                    if b.is_some() {
+                        self.kernel_bufs.push((index + i, r.u32(8 + i as usize * 12), r.u64(12 + i as usize * 12)));
+                    }
                     out = out.and(e.set_buffer(b.as_ref(), r.u64(12 + i as usize * 12), index + i));
                 }
                 out
             }
-            207 => e.set_buffer_offset(r.u64(4), r.u32(0)),
+            207 => {
+                if let Some(b) = self.kernel_bufs.iter_mut().find(|b| b.0 == r.u32(0)) {
+                    b.2 = r.u64(4);
+                }
+                e.set_buffer_offset(r.u64(4), r.u32(0))
+            }
             206 => {
                 let (index, count) = (r.u32(0), r.u32(4).min(128));
                 let mut out = Ok(());
@@ -2053,7 +2146,7 @@ impl Replay {
                 })
             }).collect();
             let flags: Vec<String> = words.iter().take(2).filter_map(|w| self.cur_res.iter().find(|(r, _)| r == w)).map(|(r, f)| format!("{r}:{f:x}")).collect();
-            eprintln!("trace: exec {} task {task} blit {tag} {} flags [{}] words {:x?}", self.counts.execs, desc.join(" "), flags.join(" "), &words[2..words.len().min(22)]);
+            eprintln!("trace: exec {} task {task} blit {tag} {} flags [{}] words {:x?}", self.counts.execs, desc.join(" "), flags.join(" "), words.get(2..words.len().min(22)).unwrap_or(&[]));
         }
         if env_on!("HV_PVG_TRACE_SIZE") {
             // A blit naming a texture of the traced size, in any of its first words.
@@ -2075,7 +2168,24 @@ impl Replay {
         }
     }
 
+    /// A blit writes `len` bytes of buffer `r` at `at`. On Apple's hosts the GPU writes a shared buffer in the
+    /// guest's own pages, so the guest does not flag such a write (bit 1 of the exec's resource flags); here
+    /// the pages need those bytes back. Only those: the guest may be writing the rest meanwhile.
+    fn blit_wrote(&mut self, r: u32, at: u64, len: u64) {
+        self.blit_ranges.push((r, at, len));
+    }
+
     fn blit_of(&mut self, e: &mut BlitCommandEncoder, tag: u32, r: &Rec, task: u32) {
+        match tag {
+            301 => self.blit_wrote(r.u32(4), r.u64(0x10), r.u64(0x18)),
+            302 => {
+                let (row, image, size) = (r.u64(0x40), r.u64(0x48), r.size3(0x20));
+                let image = if image != 0 { image } else { row.saturating_mul(size.height as u64) };
+                self.blit_wrote(r.u32(4), r.u64(0x38), image.saturating_mul(size.depth as u64));
+            }
+            306 => self.blit_wrote(r.u32(0), r.u64(4), r.u64(12)),
+            _ => {}
+        }
         let res = match tag {
             316 => match self.objects.fence(task, r.u32(0)) {
                 Some(f) => e.update_fence(&f),

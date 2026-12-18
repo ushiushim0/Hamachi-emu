@@ -78,11 +78,15 @@ public final class MacSettingsActivity extends Activity {
             mac.ramMb = v;
             save();
         });
+        TextView cpuWarning = Ui.text(this, getString(R.string.settings_cpus_heavy), 13, Ui.WARN);
+        cpuWarning.setVisibility(Machines.heavyCpus(mac.cpus) ? View.VISIBLE : View.GONE);
+        cpuWarning.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 6));
         Ui.sliderRow(hw, getString(R.string.settings_macos_cpus), 1, Machines.maxCpus(), 1, mac.cpus,
             v -> getString(R.string.settings_cpus_value, v), v -> {
                 mac.cpus = v;
                 save();
-            });
+                cpuWarning.setVisibility(Machines.heavyCpus(v) ? View.VISIBLE : View.GONE);
+            }).addView(cpuWarning);
         Switch onStorage = Ui.toggleRow(hw, getString(R.string.settings_storage_memory), getString(R.string.settings_storage_memory_note), mac.storageMemory);
         onStorage.setOnCheckedChangeListener((b, on) -> {
             mac.storageMemory = on;

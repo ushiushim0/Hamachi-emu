@@ -7,6 +7,7 @@ use crate::guest::{Mapping, PAGE};
 use crate::lite::Lite;
 use crate::pipeline::{self, ColorAttachment, Pipeline};
 use metal2vulkan::bind::SamplerDescriptor;
+use metal2vulkan::metal::{BindingAccess, BindingType};
 use metal2vulkan::metal::{
     BlendFactor, BlendOperation, ColorWriteMask, CompareFunction, PixelFormat, SamplerAddressMode, SamplerBorderColor,
     SamplerMinMagFilter, SamplerMipFilter, StencilOperation, TextureSwizzle, TextureSwizzleChannels, TextureType, TextureUsage,
@@ -103,6 +104,8 @@ pub struct Object {
     /// A render pipeline whose fragment function is the window server's `SimpleTextureFragment`
     /// (its frame's copy of the last one's rects, `Replay`'s copy blits).
     pub simple_texture: bool,
+    /// A compute pipeline's buffer indices its kernel may write.
+    pub kernel_writes: std::sync::Arc<[u32]>,
 }
 
 impl Object {
@@ -138,6 +141,7 @@ impl Object {
             color_writes: None,
             color_bound: None,
             simple_texture: false,
+            kernel_writes: Vec::new().into(),
         }
     }
 
@@ -226,6 +230,49 @@ impl Object {
             if let Some(h) = copy_out(b, m) {
                 self.synced = Some(h);
                 self.quiet = 0;
+                self.copy_out_gen = self.copy_out_gen.wrapping_add(1);
+            }
+        }
+    }
+
+    /// A plain buffer's bytes from `at` on as the GPU's copy holds them; none where it is not a copy.
+    pub fn copy_held(&self, at: u64) -> Option<Vec<u8>> {
+        let (true, Some(b), Some(m)) = (self.plain_buffer, &self.guest_copy, &self.mapping) else { return None };
+        let p = b.contents().filter(|_| is_copy(b, m))?;
+        let n = b.length().min(m.len as u64).checked_sub(at)? as usize;
+        Some(unsafe { std::slice::from_raw_parts(p.as_ptr().add(at as usize), n) }.to_vec())
+    }
+
+    /// What the GPU's copy holds from `at` on that differs from `before` goes back to the guest's pages.
+    pub fn copy_out_changed(&mut self, at: u64, before: &[u8]) {
+        // Runs of changed 64-byte blocks, then their changed ends, so bytes the GPU left alone are not written.
+        const BLOCK: usize = 64;
+        let Some(now) = self.copy_held(at).filter(|n| n.len() == before.len()) else { return };
+        let mut i = 0;
+        while i < now.len() {
+            let end = (i + BLOCK).min(now.len());
+            if now[i..end] != before[i..end] {
+                let mut j = i;
+                while j < end {
+                    if now[j] != before[j] {
+                        let from = j;
+                        while j < end && now[j] != before[j] {
+                            j += 1;
+                        }
+                        self.copy_out_range(at + from as u64, (j - from) as u64);
+                    } else {
+                        j += 1;
+                    }
+                }
+            }
+            i = end;
+        }
+    }
+
+    /// The GPU wrote `len` bytes of a plain buffer at `at`: its guest pages take those.
+    pub fn copy_out_range(&mut self, at: u64, len: u64) {
+        if let (true, Some(b), Some(m)) = (self.plain_buffer, &self.guest_copy, &self.mapping) {
+            if copy_out_range(b, m, at, len) {
                 self.copy_out_gen = self.copy_out_gen.wrapping_add(1);
             }
         }
@@ -922,6 +969,15 @@ fn write_mask(raw: u32) -> ColorWriteMask {
     m
 }
 
+/// `Object::kernel_writes` holds every index below this where the kernel's reflection was refused.
+pub const ANY_BUFFER: u32 = 31;
+
+/// Whether a listed color attachment is one: `MTLPixelFormatInvalid` (0) is Metal's "none", which the
+/// guest still lists for a slot an app touched, and metal2vulkan refuses a descriptor that has it.
+fn attached(a: &ColorAttachment) -> bool {
+    a.pixel_format != 0
+}
+
 fn attachment(a: &ColorAttachment) -> Result<ColorAttachmentDescriptor, String> {
     let mut d = ColorAttachmentDescriptor::new(pixel_format(a.pixel_format)?);
     let factor = |v: u32| BlendFactor::try_from(v).map_err(|_| format!("blend factor {v}"));
@@ -1110,6 +1166,24 @@ pub fn copy_out(b: &Buffer, m: &Mapping) -> Option<u64> {
     let h = copy_out_of(b, m);
     spent(&COPY_OUT_NS, t);
     h
+}
+
+/// `len` bytes at `at` of a copy back into its guest pages; false where the buffer is not a copy. The pages'
+/// fingerprint is left as it was, so the next exec that uses the buffer reads them in again.
+fn copy_out_range(b: &Buffer, m: &Mapping, at: u64, len: u64) -> bool {
+    let Some(p) = b.contents().filter(|_| is_copy(b, m)) else { return false };
+    let end = at.saturating_add(len).min(b.length()).min(m.len as u64) as usize;
+    let mut at = at.min(end as u64) as usize;
+    while at < end {
+        // Page by page: a gathered mapping's pages are apart.
+        let k = (PAGE - at % PAGE).min(end - at);
+        let to = if m.gathered() { m.pages[at / PAGE].map(|q| unsafe { q.add(at % PAGE) }) } else { Some(unsafe { m.as_mut_ptr().add(at) }) };
+        if let Some(to) = to {
+            unsafe { std::ptr::copy_nonoverlapping(p.as_ptr().add(at), to, k) };
+        }
+        at += k;
+    }
+    true
 }
 
 fn copy_out_of(b: &Buffer, m: &Mapping) -> Option<u64> {
@@ -1812,7 +1886,13 @@ impl Objects {
                     self.complain(format!("pipeline {} (tag {tag:#x}): keys not known yet {unknown:?}, made without them; bytes {hex}",
                         label.unwrap_or_default()));
                 }
-                self.make_pipeline(task, &decoded)?
+                let made = self.make_pipeline(task, &decoded)?;
+                if let Made::Compute(state) = &made {
+                    o.kernel_writes = state.compiled_reflection().map(|r| {
+                        r.bindings().iter().filter(|b| b.binding_type() == BindingType::Buffer && b.access() != BindingAccess::ReadOnly).map(|b| b.index()).collect()
+                    }).unwrap_or_else(|_| (0..ANY_BUFFER).collect()); // not known (a `void` argument, say)
+                }
+                made
             }
             3 => Made::Sampler(self.make_sampler(task, &data)?),
             4 => Made::DepthStencil(self.make_depth_stencil(&data)?),
@@ -1908,7 +1988,7 @@ impl Objects {
                     }
                     d.vertex_descriptor = Some(vd);
                 }
-                for a in &r.color_attachments {
+                for a in r.color_attachments.iter().filter(|a| attached(a)) {
                     if let Some(slot) = d.color_attachments.get_mut(a.index as usize) {
                         *slot = Some(attachment(a)?);
                     }
@@ -1974,7 +2054,7 @@ impl Objects {
             Pipeline::Tile(t) => {
                 let tile = self.function_of(task, t.tile_function)?;
                 let mut d = TileRenderPipelineDescriptor::new(StageSource::Function(tile.function_descriptor()));
-                for a in &t.color_attachments {
+                for a in t.color_attachments.iter().filter(|a| attached(a)) {
                     if let Some(slot) = d.color_attachment_formats.get_mut(a.index as usize) {
                         *slot = Some(pixel_format(a.pixel_format)?);
                     }

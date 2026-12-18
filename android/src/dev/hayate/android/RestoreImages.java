@@ -2,6 +2,8 @@ package dev.hayate.android;
 
 import android.app.Activity;
 import android.content.Context;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -87,14 +89,28 @@ final class RestoreImages {
     private static void fill(Activity a, LinearLayout card) {
         card.removeAllViews();
         List<Image> images = all(a);
-        for (Image i : images) {
-            String size = Ui.bytes(i.file.length());
-            Ui.addRow(card, Ui.iconRow(a, R.drawable.ic_trash, i.name,
-                i.part ? a.getString(R.string.images_unfinished, size) : size, Ui.TEXT, false, v -> confirm(a, card, i)));
-        }
+        for (Image i : images) Ui.addRow(card, row(a, card, i));
         TextView note = Ui.text(a, a.getString(images.isEmpty() ? R.string.images_none : R.string.images_note), 12, Ui.DIM);
         note.setPadding(0, Ui.dp(a, images.isEmpty() ? 14 : 2), 0, Ui.dp(a, 12));
         card.addView(note);
+    }
+
+    /** The image's name over its size, and the button: the row itself does nothing, so a stray touch cannot delete. */
+    private static LinearLayout row(Activity a, LinearLayout card, Image i) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
+        LinearLayout texts = new LinearLayout(a);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(Ui.text(a, i.name, 15, Ui.TEXT));
+        String size = Ui.bytes(i.file.length());
+        texts.addView(Ui.text(a, i.part ? a.getString(R.string.images_unfinished, size) : size, 13, Ui.DIM));
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView delete = Ui.pill(a, a.getString(R.string.dialog_delete), false, v -> confirm(a, card, i));
+        delete.setTextColor(Ui.BAD);
+        delete.setContentDescription(a.getString(R.string.images_delete_title, i.name));
+        row.addView(delete);
+        return row;
     }
 
     private static void confirm(Activity a, LinearLayout card, Image i) {

@@ -32,6 +32,7 @@
     <string name="settings_macos_cpus">macOS CPU 코어 수</string>
     <string name="settings_cpus_value">%d 코어</string>
     <string name="settings_cpus_note">다음 시작부터 적용됩니다. 코어를 늘려도 macOS에서 동시에 실행되는 작업이 있을 때만 빨라지며, 배터리 소모와 발열이 늘어납니다. 기본값: %d.</string>
+    <string name="settings_cpus_heavy">높은 부하: 발열로 느려지거나 불안정해질 수 있습니다.</string>
     <string name="settings_memory_note">기기의 전체 메모리 %1$d GB 중 Android와 GPU용 여유 공간이 필요합니다. 너무 크게 설정하면 Android가 Mac을 강제 종료할 수 있습니다. 권장: %2$d GB.</string>
     <string name="settings_section_display">디스플레이</string>
     <string name="settings_resolution">해상도</string>
@@ -153,9 +154,9 @@
     <string name="new_disk">디스크</string>
     <string name="new_keep_image">복원 이미지 보관</string>
     <string name="new_keep_image_note">다시 설치할 수 있도록 다운로드한 이미지(약 20 GB)를 보관합니다. 나중에 Mac 설정에서 삭제할 수 있습니다.</string>
-    <string name="images_section">복원 이미지</string>
+    <string name="images_section">저장된 복원 이미지</string>
     <string name="images_none">이 기기에 macOS 복원 이미지가 없습니다.</string>
-    <string name="images_note">Mac을 설치할 때 사용한 macOS 다운로드입니다. 설치된 Mac에는 필요하지 않습니다. 탭하면 삭제할 수 있습니다.</string>
+    <string name="images_note">Mac을 설치할 때 사용한 macOS 다운로드입니다. 설치된 Mac에는 필요하지 않습니다.</string>
     <string name="images_unfinished">%1$s, 다운로드 미완료</string>
     <string name="images_delete_title">%1$s의 복원 이미지를 삭제할까요?</string>
     <string name="images_delete_message">%1$s의 공간이 확보됩니다. Mac에는 영향이 없습니다. 이 버전을 다시 설치하면 다시 다운로드합니다.</string>
