@@ -170,6 +170,12 @@ final class Machines {
         return Math.min(4, maxCpus());
     }
 
+    /** Whether {@code cpus} keep the whole phone busy: the settings warn of the heat. On the Fold7 6 cores began
+        faster than 4 and were slower within two minutes (2026-12-18). */
+    static boolean heavyCpus(int cpus) {
+        return cpus >= 6;
+    }
+
     /** Guest RAM limit in MB: device RAM minus adaptive headroom (2–3.5 GB), at least 2 GB. */
     static int maxRamMb(Context c) {
         long dev = deviceRamMb(c);

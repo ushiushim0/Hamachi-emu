@@ -53,7 +53,7 @@ If you're not sure about your phone, **About Hamachi > Check this phone** in the
 3. Pick a macOS version, a name, how much memory to give it and the disk size. The memory choices are colored by what your phone can spare.
 4. Start the install. It takes about an hour. Keep the app open and the phone plugged in.
 
-Once the Mac is installed, the restore image (12–25 GB) is deleted unless you chose to keep it. You can delete a kept one, or an unfinished download, under **Restore images** in the Mac's settings or in About Hamachi.
+Once the Mac is installed, the restore image (12–25 GB) is deleted unless you chose to keep it. You can delete a kept one, or an unfinished download, under **Saved restore images** in the Mac's settings or in About Hamachi.
 
 ## Using the Mac
 
@@ -160,7 +160,7 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 3. macOS のバージョン、名前、割り当てるメモリ、ディスクの大きさを選びます。メモリの選択肢は、端末の余裕に合わせて色分けされています。
 4. インストールを始めます。1 時間ほどかかるので、アプリを開いたまま充電しておいてください。
 
-復元イメージ（12〜25 GB）は、「残す」を選んでいなければ、インストールが終わると自動で削除されます。残したイメージや途中までのダウンロードは、Mac の設定か「Hamachi について」の **復元イメージ** から削除できます。
+復元イメージ（12〜25 GB）は、「残す」を選んでいなければ、インストールが終わると自動で削除されます。残したイメージや途中までのダウンロードは、Mac の設定か「Hamachi について」の **保存されている復元イメージ** から削除できます。
 
 ### Mac の操作
 

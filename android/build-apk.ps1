@@ -23,8 +23,8 @@ $jar=Join-Path $sdk 'platforms\android-36\android.jar'
 $ndk=if($env:ANDROID_NDK_HOME){$env:ANDROID_NDK_HOME}else{Join-Path $dev 'henge-android\toolchain\android-ndk-r28c'}
 $ndkbin=Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin'
 $release=[bool]$env:HAYATE_RELEASE
-$versionCode=if($env:HAYATE_VERSION_CODE){$env:HAYATE_VERSION_CODE}else{'12'}
-$versionName=if($env:HAYATE_VERSION_NAME){$env:HAYATE_VERSION_NAME}else{'0.1.5.3-beta3'}
+$versionCode=if($env:HAYATE_VERSION_CODE){$env:HAYATE_VERSION_CODE}else{'13'}
+$versionName=if($env:HAYATE_VERSION_NAME){$env:HAYATE_VERSION_NAME}else{'0.1.5.3-beta4'}
 # HAYATE_LIB: another engine's libhayate.so (Henge's: make -f android/Makefile ... hayate-lib in henge-android/henge)
 $lib=if($env:HAYATE_LIB){$env:HAYATE_LIB}else{Join-Path $repo 'target\aarch64-linux-android\release\libhayate.so'}
 if(-not (Test-Path $lib)){ throw "no ${lib}: cargo build --release --target aarch64-linux-android -p hayate-android" }

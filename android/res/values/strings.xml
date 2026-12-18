@@ -32,6 +32,7 @@
     <string name="settings_macos_cpus">macOS CPU cores</string>
     <string name="settings_cpus_value">%d cores</string>
     <string name="settings_cpus_note">Takes effect at the next start. More cores help only when macOS has work to run side by side; they also use more battery and heat. Default: %d.</string>
+    <string name="settings_cpus_heavy">High load: heat may make the Mac slow or unstable.</string>
     <string name="settings_memory_note">Out of this device\'s %1$d GB RAM, space must be left for Android and the GPU. Setting too much may cause Android to terminate the Mac. Recommended: %2$d GB.</string>
     <string name="settings_section_display">Display</string>
     <string name="settings_resolution">Resolution</string>
@@ -153,9 +154,9 @@
     <string name="new_disk">Disk</string>
     <string name="new_keep_image">Keep the restore image</string>
     <string name="new_keep_image_note">Keeps the downloaded image (about 20 GB) for installing again. You can delete it later in the Mac\'s settings.</string>
-    <string name="images_section">Restore images</string>
+    <string name="images_section">Saved restore images</string>
     <string name="images_none">No macOS restore images on this phone.</string>
-    <string name="images_note">The macOS downloads that Macs are installed from. Installed Macs don\'t need them. Tap one to delete it.</string>
+    <string name="images_note">The macOS downloads that Macs are installed from. Installed Macs don\'t need them.</string>
     <string name="images_unfinished">%1$s, unfinished</string>
     <string name="images_delete_title">Delete the restore image of %1$s?</string>
     <string name="images_delete_message">This frees %1$s. Your Macs are not affected. Installing this version again downloads it again.</string>
