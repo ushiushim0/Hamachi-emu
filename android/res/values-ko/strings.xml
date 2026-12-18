@@ -152,7 +152,14 @@
     <string name="new_note_untested">미확인</string>
     <string name="new_disk">디스크</string>
     <string name="new_keep_image">복원 이미지 보관</string>
-    <string name="new_keep_image_note">다시 설치할 수 있도록 다운로드한 이미지(약 20 GB)를 보관합니다.</string>
+    <string name="new_keep_image_note">다시 설치할 수 있도록 다운로드한 이미지(약 20 GB)를 보관합니다. 나중에 Mac 설정에서 삭제할 수 있습니다.</string>
+    <string name="images_section">복원 이미지</string>
+    <string name="images_none">이 기기에 macOS 복원 이미지가 없습니다.</string>
+    <string name="images_note">Mac을 설치할 때 사용한 macOS 다운로드입니다. 설치된 Mac에는 필요하지 않습니다. 탭하면 삭제할 수 있습니다.</string>
+    <string name="images_unfinished">%1$s, 다운로드 미완료</string>
+    <string name="images_delete_title">%1$s의 복원 이미지를 삭제할까요?</string>
+    <string name="images_delete_message">%1$s의 공간이 확보됩니다. Mac에는 영향이 없습니다. 이 버전을 다시 설치하면 다시 다운로드합니다.</string>
+    <string name="images_busy">Mac을 설치하는 중입니다. 완료된 후 다시 시도하세요.</string>
     <string name="new_note">디스크는 macOS가 기록한 만큼만 차지합니다(설치 직후 약 20 GB). 설치에는 약 1시간이 걸립니다. Hamachi를 열어 두고 충전하면서 기다려 주세요.</string>
     <string name="new_install">설치</string>
     <string name="new_no_space_title">저장 공간 부족</string>

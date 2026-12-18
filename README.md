@@ -41,7 +41,7 @@ Newer Arm CPUs have some instructions that older ones lack (SHA-512, SHA-3, comp
 Tested so far:
 
 - **Works:** Samsung Galaxy Z Fold7 (Snapdragon 8 Elite, 12 GB).
-- **In progress:** Snapdragon 870 (Xiaomi Pad 6). 0.1.5.3-beta fixes the install stopping partway; we are waiting to hear how it goes.
+- **Runs, but very slowly:** Snapdragon 870 (Xiaomi Pad 6, 8 GB). It installs and starts with a Turnip driver (see GPU above), but it is too slow for everyday use so far. For now Hamachi is comfortable only on high-end phones; making it lighter is ongoing work.
 - **Not tried yet:** Mali GPUs (Exynos, Tensor, Dimensity). If you have one, please tell us how it goes.
 
 If you're not sure about your phone, **About Hamachi > Check this phone** in the app tests the CPU, memory and storage the way Hamachi uses them, and you can share the result with us.
@@ -53,7 +53,7 @@ If you're not sure about your phone, **About Hamachi > Check this phone** in the
 3. Pick a macOS version, a name, how much memory to give it and the disk size. The memory choices are colored by what your phone can spare.
 4. Start the install. It takes about an hour. Keep the app open and the phone plugged in.
 
-The restore image (18–25 GB) can be deleted once the Mac is installed.
+Once the Mac is installed, the restore image (12–25 GB) is deleted unless you chose to keep it. You can delete a kept one, or an unfinished download, under **Restore images** in the Mac's settings or in About Hamachi.
 
 ## Using the Mac
 
@@ -148,7 +148,7 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 確認の状況:
 
 - **動作確認済み**: Samsung Galaxy Z Fold7（Snapdragon 8 Elite、12 GB）
-- **対応中**: Snapdragon 870（Xiaomi Pad 6）。インストールが途中で止まる問題を 0.1.5.3-beta で直し、結果を待っているところです。
+- **動くが、とても遅い**: Snapdragon 870（Xiaomi Pad 6、8 GB）。Turnip ドライバ（上の GPU の欄を参照）を使えばインストールも起動もできますが、まだ普段使いできる速さではありません。今のところ快適に使えるのはハイエンド端末だけで、軽くする作業を続けています。
 - **未確認**: Mali GPU の端末（Exynos、Tensor、Dimensity）。お持ちの方はぜひ試してみてください。
 
 自分の端末で動くかわからないときは、アプリの **Hamachi について > この端末を診断** で、CPU・メモリ・ストレージを Hamachi と同じ使い方で調べられます。結果はそのまま共有できます。
@@ -160,7 +160,7 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 3. macOS のバージョン、名前、割り当てるメモリ、ディスクの大きさを選びます。メモリの選択肢は、端末の余裕に合わせて色分けされています。
 4. インストールを始めます。1 時間ほどかかるので、アプリを開いたまま充電しておいてください。
 
-復元イメージ（18〜25 GB）は、インストールが終わったら削除できます。
+復元イメージ（12〜25 GB）は、「残す」を選んでいなければ、インストールが終わると自動で削除されます。残したイメージや途中までのダウンロードは、Mac の設定か「Hamachi について」の **復元イメージ** から削除できます。
 
 ### Mac の操作
 

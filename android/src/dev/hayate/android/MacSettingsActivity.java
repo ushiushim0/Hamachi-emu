@@ -219,6 +219,9 @@ public final class MacSettingsActivity extends Activity {
         Ui.addRow(storage, st);
         col.addView(storage);
 
+        // The restore images are the app's, not this Mac's; here because this is where storage is looked for.
+        RestoreImages.addSection(this, col);
+
         // Manage / Delete Mac
         col.addView(Ui.heading(this, getString(R.string.settings_section_danger)));
         LinearLayout manageSec = Ui.card(this);

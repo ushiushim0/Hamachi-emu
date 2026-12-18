@@ -152,7 +152,14 @@
     <string name="new_note_untested">未测试</string>
     <string name="new_disk">磁盘</string>
     <string name="new_keep_image">保留恢复映像</string>
-    <string name="new_keep_image_note">保留下载的映像（约 20 GB），以便再次安装。</string>
+    <string name="new_keep_image_note">保留下载的映像（约 20 GB），以便再次安装。之后可在 Mac 的设置中删除。</string>
+    <string name="images_section">恢复映像</string>
+    <string name="images_none">此设备上没有 macOS 恢复映像。</string>
+    <string name="images_note">安装 Mac 时下载的 macOS 文件。已安装的 Mac 不再需要它们。点按即可删除。</string>
+    <string name="images_unfinished">%1$s，未下载完</string>
+    <string name="images_delete_title">要删除 %1$s 的恢复映像吗？</string>
+    <string name="images_delete_message">将释放 %1$s 空间，不影响您的 Mac。再次安装此版本时会重新下载。</string>
+    <string name="images_busy">正在安装 Mac，请在完成后重试。</string>
     <string name="new_note">磁盘只占用 macOS 写入的空间（安装后约 20 GB）。安装约需 1 小时；请保持 Hamachi 打开并为手机充电。</string>
     <string name="new_install">安装</string>
     <string name="new_no_space_title">存储空间不足</string>

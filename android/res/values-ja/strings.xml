@@ -152,7 +152,14 @@
     <string name="new_note_untested">未確認</string>
     <string name="new_disk">ディスク</string>
     <string name="new_keep_image">復元イメージを残す</string>
-    <string name="new_keep_image_note">ダウンロードしたイメージ（約 20 GB）を、再インストール用に残します。</string>
+    <string name="new_keep_image_note">ダウンロードしたイメージ（約 20 GB）を、再インストール用に残します。あとで Mac の設定から削除できます。</string>
+    <string name="images_section">復元イメージ</string>
+    <string name="images_none">この端末に macOS の復元イメージはありません。</string>
+    <string name="images_note">Mac のインストールに使った macOS のダウンロードです。インストール済みの Mac には必要ありません。タップすると削除できます。</string>
+    <string name="images_unfinished">%1$s・ダウンロード途中</string>
+    <string name="images_delete_title">%1$s の復元イメージを削除しますか？</string>
+    <string name="images_delete_message">%1$s の空きができます。Mac には影響しません。このバージョンをもう一度インストールするときは、ダウンロードし直します。</string>
+    <string name="images_busy">Mac をインストール中です。終わってからもう一度お試しください。</string>
     <string name="new_note">ディスクは macOS が書き込んだ分だけ使います（インストール直後で約 20 GB）。インストールには約 1 時間かかります。Hamachi を開いたまま、充電しながらお待ちください。</string>
     <string name="new_install">インストール</string>
     <string name="new_no_space_title">空き容量が足りません</string>

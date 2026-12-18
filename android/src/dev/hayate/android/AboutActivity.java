@@ -57,6 +57,8 @@ public final class AboutActivity extends Activity {
             });
         col.addView(look);
 
+        RestoreImages.addSection(this, col);
+
         // Who makes it, and where its source is.
         col.addView(Ui.heading(this, getString(R.string.about_section_info)));
         LinearLayout info = Ui.card(this);
