@@ -310,7 +310,7 @@ public final class NewMacActivity extends Activity {
         Ui.memoryRow(form, getString(R.string.settings_macos_memory), ramMb, v -> ramMb = v);
         int[] sizes = {48, 64, 96, 128};
         Ui.choiceRow(form, getString(R.string.new_disk), new String[] {"48 GB", "64 GB", "96 GB", "128 GB"}, diskIndex, i -> diskIndex = i);
-        Switch keep = Ui.toggleRow(form, getString(R.string.new_keep_image), null, keepImage);
+        Switch keep = Ui.toggleRow(form, getString(R.string.new_keep_image), getString(R.string.new_keep_image_note), keepImage);
         keep.setOnCheckedChangeListener((b, on) -> keepImage = on);
         col.addView(form);
 
@@ -627,7 +627,10 @@ public final class NewMacActivity extends Activity {
             Machines.installStoppedFile(c).delete();
             File ipsw = j.release.local(c);
             boolean downloaded = ipsw == null;
-            if (ipsw == null) ipsw = download(c, j);
+            if (downloaded) {
+                RestoreImages.noteDownload(c, j.release.build, keepImage);
+                ipsw = download(c, j);
+            }
             if (j.cancelled) throw new Exception(c.getString(R.string.err_cancelled));
             logLine(c, "hamachi: " + (downloaded ? "downloaded " : "using ") + ipsw.getName() + " (" + (ipsw.length() >> 20) + " MB)");
             j.at(ST_PREPARE, -1, c.getString(R.string.inst_rom_detail), -1);
@@ -686,7 +689,7 @@ public final class NewMacActivity extends Activity {
             Machines.deleteTree(new File(dir, "restore"));
             Machines.installingFile(c).delete();
             Native.stop();
-            if (!keepImage && downloaded) ipsw.delete();
+            RestoreImages.installed(c, j.release, keepImage);
             j.message = c.getString(R.string.inst_done_msg, j.release.name(), j.name);
             j.ok = true;
         } catch (Exception e) {

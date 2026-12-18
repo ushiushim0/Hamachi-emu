@@ -152,7 +152,14 @@
     <string name="new_note_untested">Untested</string>
     <string name="new_disk">Disk</string>
     <string name="new_keep_image">Keep the restore image</string>
-    <string name="new_keep_image_note">Keeps the downloaded image (about 20 GB) for installing again.</string>
+    <string name="new_keep_image_note">Keeps the downloaded image (about 20 GB) for installing again. You can delete it later in the Mac\'s settings.</string>
+    <string name="images_section">Restore images</string>
+    <string name="images_none">No macOS restore images on this phone.</string>
+    <string name="images_note">The macOS downloads that Macs are installed from. Installed Macs don\'t need them. Tap one to delete it.</string>
+    <string name="images_unfinished">%1$s, unfinished</string>
+    <string name="images_delete_title">Delete the restore image of %1$s?</string>
+    <string name="images_delete_message">This frees %1$s. Your Macs are not affected. Installing this version again downloads it again.</string>
+    <string name="images_busy">A Mac is being installed. Try again when it is done.</string>
     <string name="new_note">The disk only takes what macOS writes (about 20 GB after installing). Installing takes about an hour; keep Hamachi open and the phone charging.</string>
     <string name="new_install">Install</string>
     <string name="new_no_space_title">Not enough space</string>
