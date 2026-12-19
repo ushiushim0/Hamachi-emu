@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/hamachi-icon.svg" width="128" alt="Hamachi icon"></p>
 
-# Hamachi 🍣
+# Hamachi
 
 Hamachi runs real Apple silicon macOS on an Android phone or tablet. You install it from inside the app, straight from Apple's servers, and it runs with GPU acceleration: Safari, YouTube, Maps and the rest of the built-in apps work on the phone in your hand.
 
@@ -36,7 +36,7 @@ macOS versions: the installer offers every Apple silicon restore image Apple has
 
 The GPU driver matters as much as the GPU. Some phones ship a driver that only offers Vulkan 1.1 (the Xiaomi Pad 6's Adreno 650 is one). On those, macOS installs and runs, but the screen stays black. On Adreno, the open-source Turnip driver fixes this: download it in the Mac's **GPU Drivers** and tap **Use**. Hamachi warns you when your phone's own driver is too old, both before you install and in the Mac's settings.
 
-Newer Arm CPUs have some instructions that older ones lack (SHA-512, SHA-3, complex-number math and a few others). macOS uses them because every Apple chip has them. When your CPU is missing one, Hamachi runs it in software, so these phones still work, a little slower.
+Newer ARM CPUs have some instructions that older ones lack (SHA-512, SHA-3, complex-number math and a few others). macOS uses them because every Apple chip has them. When your CPU is missing one, Hamachi runs it in software, so these phones still work, a little slower.
 
 Tested so far:
 
@@ -111,7 +111,7 @@ Hamachi is built on these open-source projects (details in [THIRD_PARTY_NOTICES.
 
 ## 日本語
 
-**Hamachi** は、Android のスマホやタブレットで本物の Apple シリコン版 macOS を動かすアプリです。macOS はアプリの中から Apple のサーバーを通して直接インストールでき、GPU アクセラレーションも効きます。Safari で Web を見たり、YouTube やマップを開いたりといったことが手元のスマホでできます。
+**Hamachi** は、Android のスマホやタブレットで本物の Apple シリコン版 macOS を動かすアプリです。macOS はアプリ内から Apple のサーバー経由で直接インストールでき、GPU アクセラレーションも効きます。Safari で Web を見たり、YouTube やマップを開いたりといったことが手元のスマホでできます。
 
 最新のハイエンド機だけが対象ではありません。ARMv8.2 以降の CPU と Vulkan 1.2 対応の GPU を積んだ Android 13 以降の端末なら対象になります。2018 年ごろ以降のスマホやタブレットの多くがこれに当てはまります（[対応端末](#対応端末)）。
 
@@ -124,7 +124,7 @@ Hamachi is built on these open-source projects (details in [THIRD_PARTY_NOTICES.
 中で動くのは、Apple 純正の仮想化機能が作るものと同じ仮想 Mac（`VirtualMac2,1`）です。macOS には手を加えていません。
 
 - **Safari と Web**: ふつうに閲覧でき、YouTube はおよそ 30〜55 fps で再生できます。
-- **標準アプリ**: Finder、マップ、メモ、プレビュー、ターミナル、テキストエディットなど、macOS に最初から入っているアプリ。
+- **標準アプリ**: Finder、マップ、メモ、プレビュー、ターミナル、テキストエディットなど、macOS に最初から入っているアプリが使えます。
 - **macOS 26・27 と Liquid Glass**: Mac の Metal の描画を Vulkan に変換し、スマホの GPU で描きます。
 
 ただし、Apple アカウントにはまだサインインできないため、App Store のアプリは入れられません。
@@ -143,7 +143,7 @@ macOS のバージョンは、Apple が公開している Apple シリコン用�
 
 GPU は、ドライバも大事です。端末によっては、標準のドライバが Vulkan 1.1 までしか対応していません（Xiaomi Pad 6 の Adreno 650 など）。その場合、macOS のインストールや起動はできても、画面は黒いままです。Adreno なら、オープンソースの Turnip ドライバで表示できます。Mac の **GPU ドライバ** で Turnip をダウンロードし、**使用** をタップしてください。端末の標準ドライバが古いときは、インストールの前と Mac の設定で Hamachi が警告します。
 
-新しい Arm の CPU には、古い CPU にない命令（SHA-512、SHA-3、複素数演算など）があります。Apple のチップにはどれもあるので、macOS はこれらを使います。端末の CPU にない命令は Hamachi がソフトウェアで代わりに実行するので、こうした端末でも、少し遅くはなりますが動きます。
+新しい ARM CPU には、古い CPU にない命令（SHA-512、SHA-3、複素数演算など）があります。Apple のチップにはどれもあるので、macOS はこれらを使います。端末の CPU にない命令は Hamachi がソフトウェアで代わりに実行するので、こうした端末でも、少し遅くはなりますが動きます。
 
 確認の状況:
 
