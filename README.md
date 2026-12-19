@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/hamachi-icon.svg" width="128" alt="Hamachi icon"></p>
 
-# Hamachi
+# Hamachi 🍣
 
 Hamachi runs real Apple silicon macOS on an Android phone or tablet. You install it from inside the app, straight from Apple's servers, and it runs with GPU acceleration: Safari, YouTube, Maps and the rest of the built-in apps work on the phone in your hand.
 
