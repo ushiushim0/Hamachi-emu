@@ -33,8 +33,10 @@ public final class AboutActivity extends Activity {
         TextView name = Ui.text(this, getString(R.string.app_name), 26, Ui.TEXT);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         name.setPadding(0, Ui.dp(this, 10), 0, 0);
+        name.setGravity(Gravity.CENTER);
         head.addView(name);
         TextView version = Ui.tnum(Ui.text(this, getString(R.string.about_version, versionName(), versionCode()), 14, Ui.DIM));
+        version.setGravity(Gravity.CENTER);
         head.addView(version);
         TextView tag = Ui.text(this, getString(R.string.about_tagline), 14, Ui.DIM);
         tag.setGravity(Gravity.CENTER);
