@@ -257,7 +257,10 @@ final class PerfHud extends View {
 
         c.drawText("Hamachi", x, y + base, label);
         value.setColor(0xffffffff);
-        c.drawText(version, x + label.measureText("Hamachi "), y + base, value);
+        float vx = x + label.measureText("Hamachi "), size = value.getTextSize(), room = getWidth() - pad - vx, wide = value.measureText(version);
+        if (wide > room) value.setTextSize(size * room / wide); // a development build's long name
+        c.drawText(version, vx, y + base, value);
+        value.setTextSize(size);
         y += rowH();
         if ((items & AppSettings.HUD_FPS) != 0) {
             c.drawText("FPS", x, y + base, label);
