@@ -22,7 +22,7 @@ public final class HomeActivity extends Activity {
     private LinearLayout list;
     private TextView newMac;
     private File installing;
-    /** The palette this screen was built with: a theme change (About, or Android's) rebuilds it. */
+    /** The palette this screen was built with: a theme change (Settings, or Android's) rebuilds it. */
     private boolean builtDark;
 
     @Override
@@ -30,7 +30,7 @@ public final class HomeActivity extends Activity {
         super.onCreate(saved);
         Ui.Page page = new Ui.Page(this, getString(R.string.app_name), null, false);
         builtDark = Ui.dark;
-        // The title, with About (version, developer, theme) on its right.
+        // The title, with Settings (look, performance overlay, About) on its right.
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         int at = page.column.indexOfChild(page.titleView);
@@ -38,10 +38,10 @@ public final class HomeActivity extends Activity {
         top.addView(page.titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         android.widget.FrameLayout about = new android.widget.FrameLayout(this);
         about.setBackground(Ui.rippleRound(Ui.SURFACE, Ui.RIPPLE_LIGHT, Ui.PILL));
-        about.setContentDescription(getString(R.string.home_about));
-        about.addView(Ui.icon(this, R.drawable.ic_info, 20, Ui.TEXT),
+        about.setContentDescription(getString(R.string.settings_title));
+        about.addView(Ui.icon(this, R.drawable.ic_settings, 20, Ui.TEXT),
             new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        about.setOnClickListener(v -> startActivity(new Intent(this, AboutActivity.class)));
+        about.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
         ap.topMargin = Ui.dp(this, 8);
         top.addView(about, ap);
@@ -73,7 +73,7 @@ public final class HomeActivity extends Activity {
     }
 
     /** Debug builds only, for screenshots from adb (no taps there):
-        am start -n dev.hayate.android/.HomeActivity --es debug_open new|settings|gpu|about|theme=0..2|diagnose|install=BUILD [--es name N --es env "K=V;K=V"] */
+        am start -n dev.hayate.android/.HomeActivity --es debug_open new|settings|app_settings|gpu|about|theme=0..2|diagnose|install=BUILD [--es name N --es env "K=V;K=V"] */
     private void debugOpen(Intent in) {
         String what = in != null ? in.getStringExtra("debug_open") : null;
         if (what == null) return;
@@ -81,6 +81,7 @@ public final class HomeActivity extends Activity {
         if (what.equals("new")) startActivity(new Intent(this, NewMacActivity.class));
         else if (what.equals("gpu") && !macs.isEmpty())
             startActivity(new Intent(this, GpuDriversActivity.class).putExtra("dir", macs.get(0).dir.getAbsolutePath()));
+        else if (what.equals("app_settings")) startActivity(new Intent(this, SettingsActivity.class));
         else if (what.equals("about")) startActivity(new Intent(this, AboutActivity.class));
         else if (what.equals("diagnose")) startActivity(new Intent(this, AboutActivity.class).putExtra("debug_diagnose", true));
         else if (what.startsWith("install="))

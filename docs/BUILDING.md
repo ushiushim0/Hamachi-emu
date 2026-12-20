@@ -29,9 +29,10 @@ git clone --recursive -b hamachi https://github.com/ushiushim0/hamachi-engine.gi
    cargo rustc --release --target aarch64-linux-android -p hayate-pvg --crate-type staticlib
    ```
 
-3. The engine, in `hamachi-engine` from Git Bash:
+3. The engine, in `hamachi-engine` from Git Bash (the first line once: Hamachi's fixes to linkernsbypass):
 
    ```sh
+   git -C android/third_party/libadrenotools/lib/linkernsbypass apply ../../../linkernsbypass.patch
    make -f android/Makefile NDK="$ANDROID_NDK_HOME" B=build/android-app PIC=1 PVG_VK=1 \
      PVG_VK_LIB=../Hamachi-emu/target/aarch64-linux-android/release/libpvg_vk.a hayate-lib
    ```

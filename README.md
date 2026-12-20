@@ -22,7 +22,7 @@ The guest is an ordinary `VirtualMac2,1`, the same virtual Mac that Apple's own 
 
 One gap: you can't sign in to an Apple Account yet, so apps from the App Store can't be installed.
 
-macOS versions: the installer offers every Apple silicon restore image Apple has published, from macOS 12 Monterey to macOS 27. Tahoe 26.6.2 and 27.2 are the tested ones. GPU acceleration is built for macOS 26 and later; older versions install but have not been tried.
+macOS versions: the installer offers every Apple silicon restore image Apple has published, from macOS 12 Monterey to macOS 27. Tahoe 26.6.2, 27.2 and Ventura 13.0.1 are the tested ones. GPU acceleration is built for macOS 26 and later, and also works on macOS 13 (experimental). macOS 12, 14 and 15 have not been tried.
 
 ## Which devices
 
@@ -63,6 +63,7 @@ Once the Mac is installed, the restore image (12–25 GB) is deleted unless you 
 - Bluetooth or USB keyboards and mice work too.
 - The `⋯` button at the bottom right holds the session controls and settings. **Fit screen** there moves the Mac above the on-screen keyboard.
 - The screen is 1920 × 1080 (16:9) on every device by default. You can change it in each Mac's settings.
+- **Settings** on the home screen has a performance overlay: frame rate, CPU, memory, GPU and temperature over the Mac's screen.
 
 ## Good to know
 
@@ -129,7 +130,7 @@ Hamachi is built on these open-source projects (details in [THIRD_PARTY_NOTICES.
 
 ただし、Apple アカウントにはまだサインインできないため、App Store のアプリは入れられません。
 
-macOS のバージョンは、Apple が公開している Apple シリコン用の復元イメージ（macOS 12 Monterey〜macOS 27）をすべて選べます。動作を確認したのは Tahoe 26.6.2 と 27.2 です。GPU アクセラレーションは macOS 26 以降向けで、それより前のバージョンはインストールできますが試していません。
+macOS のバージョンは、Apple が公開している Apple シリコン用の復元イメージ（macOS 12 Monterey〜macOS 27）をすべて選べます。動作を確認したのは Tahoe 26.6.2、27.2、Ventura 13.0.1 です。GPU アクセラレーションは macOS 26 以降向けで、macOS 13 でも実験的に使えます。macOS 12・14・15 は試していません。
 
 ### 対応端末
 
@@ -170,6 +171,7 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 - Bluetooth や USB のキーボード・マウスも使えます。
 - 右下の `⋯` ボタンから、セッションの操作と設定を開けます。そこの **画面を合わせる** で、Mac の画面を画面キーボードの上に収められます。
 - 画面は、どの端末でも既定で 1920 × 1080（16:9）です。Mac ごとの設定で変えられます。
+- ホーム画面の **設定** で、フレームレート、CPU、メモリ、GPU、温度を Mac の画面に重ねて表示できます。
 
 ### 知っておくとよいこと
 

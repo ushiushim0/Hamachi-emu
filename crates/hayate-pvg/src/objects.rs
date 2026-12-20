@@ -28,6 +28,8 @@ use std::ptr::NonNull;
 
 pub const OBJ_BUFFER: u32 = 1;
 pub const OBJ_TEXTURE: u32 = 2;
+/// A texture of which the guest has the first level only (macOS 13): the host makes the others from it.
+pub const OBJ_TEXTURE_MIPMAPPED: u32 = 3;
 pub const OBJ_FUNCTION: u32 = 6;
 pub const OBJ_SERIALIZED: u32 = 7;
 pub const OBJ_LINEAR_TEXTURE: u32 = 8;
@@ -60,6 +62,8 @@ pub struct TexLayout {
     pub block_h: u8,
     /// 36 bytes per mip: offset u64 at 0, row u64 at 0x10, width, height, depth u32 at 0x18.
     pub table: Vec<u8>,
+    /// The levels after these are made from the first one whenever it comes in.
+    pub generate: bool,
 }
 
 pub struct Object {
@@ -106,6 +110,8 @@ pub struct Object {
     pub simple_texture: bool,
     /// A compute pipeline's buffer indices its kernel may write.
     pub kernel_writes: std::sync::Arc<[u32]>,
+    /// The same of its texture indices.
+    pub kernel_texture_writes: std::sync::Arc<[u32]>,
 }
 
 impl Object {
@@ -142,6 +148,7 @@ impl Object {
             color_bound: None,
             simple_texture: false,
             kernel_writes: Vec::new().into(),
+            kernel_texture_writes: Vec::new().into(),
         }
     }
 
@@ -1487,6 +1494,23 @@ impl Objects {
         self.heap_images.retain(|&(t, _), _| t != task);
         self.pixel_nearest.retain(|&(t, _), _| t != task);
     }
+    /// Whether surface `m` still lies in the pages it was mapped from, as its descriptor now has them.
+    pub fn surface_in_place(&self, m: u64) -> bool {
+        let Some(s) = self.surfaces.get(&m) else { return false };
+        let Some(desc) = self.lite.surface(m as u32) else { return false };
+        let (list, n) = (u32_at(desc, 0), s.page_ptrs.len());
+        if list & 1 == 0 {
+            return false;
+        }
+        surface_pages(&self.lite, list, n).is_some_and(|now| now.iter().zip(&s.page_ptrs).all(|(q, &p)| q.map_or(0, |q| q as usize) == p))
+    }
+
+    /// Whether an object still lies in the pages it was mapped from.
+    pub fn object_in_place(&self, task: u32, r#ref: u32) -> bool {
+        let Some(o) = self.tasks.get(&task).and_then(|t| t.get(&r#ref)) else { return false };
+        self.lite.task_pages(task, o.vpage as u64, o.pages.len()) == o.pages
+    }
+
     pub fn unmap_surface(&mut self, mapping: u32) {
         self.surfaces.remove(&(mapping as u64));
     }
@@ -1504,7 +1528,7 @@ impl Objects {
         let (ty, size, at) = (e[0] & 0xff, e[0] >> 8, (e[2] as u64) << 32 | e[1] as u64);
         match ty {
             OBJ_BUFFER | 19 => self.make_buffer(task, at, o),
-            OBJ_TEXTURE => self.make_texture(task, at, size, o),
+            OBJ_TEXTURE | OBJ_TEXTURE_MIPMAPPED => self.make_texture(task, at, size, o),
             OBJ_FUNCTION => self.make_function(task, at, o),
             OBJ_SERIALIZED => self.make_serialized(task, at, size, o),
             OBJ_LINEAR_TEXTURE | 9 => self.make_linear_texture(task, at, size, o),
@@ -1535,7 +1559,8 @@ impl Objects {
         o.length = u64_at(&d, 0);
         o.vpage = u32_at(&d, 8);
         let layout = &d[12..];
-        let mips = (u16_at(layout, 0) & 0x3fff) as u32;
+        let generate = o.entry[0] & 0xff == OBJ_TEXTURE_MIPMAPPED;
+        let mips = if generate { 1 } else { (u16_at(layout, 0) & 0x3fff) as u32 };
         let table = mips as usize * 36;
         if 12 + 0x18 + table + 12 > d.len() {
             return Err("texture entry too small".into());
@@ -1547,6 +1572,7 @@ impl Objects {
             stride: u64_at(layout, 12),
             block_h: layout.get(0x15).copied().unwrap_or(1),
             table: layout[0x18..0x18 + table].to_vec(),
+            generate,
         });
         let rec = &layout[0x18 + table..];
         let tag = u32_at(rec, 0);
@@ -1775,10 +1801,7 @@ impl Objects {
         if list & 1 == 0 {
             return Err(format!("surface {mapping} has no pages"));
         }
-        let table = self.lite.phys(((list & !1) as u64) << 12, n as u64 * 4).ok_or("surface page list unreadable")?;
-        let entries = unsafe { std::slice::from_raw_parts(table as *const u32, n) };
-        let ptrs: Vec<Option<*mut u8>> =
-            entries.iter().map(|&e| if e & 1 == 0 { None } else { self.lite.phys(((e & !1) as u64) << 12, PAGE as u64) }).collect();
+        let ptrs = surface_pages(&self.lite, list, n).ok_or_else(|| format!("surface {mapping}: page list of {n} pages unreadable"))?;
         let page_ptrs: Vec<usize> = ptrs.iter().map(|p| p.map_or(0, |p| p as usize)).collect();
         let m = std::sync::Arc::new(Mapping::of_pages(&ptrs).ok_or("surface pages: no memfd guest RAM (HV_RAM_FILE=memfd)")?);
         let buffer = buffer_over(&self.device, &m)?;
@@ -1888,6 +1911,13 @@ impl Objects {
                 }
                 let made = self.make_pipeline(task, &decoded)?;
                 if let Made::Compute(state) = &made {
+                    o.kernel_texture_writes = if state.writes_textures() {
+                        state.compiled_reflection().map(|r| {
+                            r.bindings().iter().filter(|b| b.binding_type() == BindingType::Texture && b.access() != BindingAccess::ReadOnly).map(|b| b.index()).collect()
+                        }).unwrap_or_else(|_| (0..128).collect())
+                    } else {
+                        Vec::new().into()
+                    };
                     o.kernel_writes = state.compiled_reflection().map(|r| {
                         r.bindings().iter().filter(|b| b.binding_type() == BindingType::Buffer && b.access() != BindingAccess::ReadOnly).map(|b| b.index()).collect()
                     }).unwrap_or_else(|_| (0..ANY_BUFFER).collect()); // not known (a `void` argument, say)
@@ -2077,6 +2107,42 @@ impl Objects {
             }
         }
     }
+}
+
+/// Page list entries in one guest page.
+const LIST_ENTRIES: usize = PAGE / 4;
+
+/// A surface's `n` pages from its page list (`None` in it: a hole).
+fn surface_pages(lite: &Lite, list: u32, n: usize) -> Option<Vec<Option<*mut u8>>> {
+    let entries = |list: u32, n: usize| {
+        let table = lite.phys(((list & !3) as u64) << 12, n as u64 * 4).filter(|_| list & 1 != 0)?;
+        Some(unsafe { std::slice::from_raw_parts(table as *const u32, n) }.to_vec())
+    };
+    let all = flat_list(n, |of, count| entries(of.unwrap_or(list), count))?;
+    Some(all.iter().map(|&e| if e & 1 == 0 { None } else { lite.phys(((e & !3) as u64) << 12, PAGE as u64) }).collect())
+}
+
+/// The `n` entries of a page list; `read(None, k)` gives the first `k` of its first page, `read(Some(e), k)`
+/// those of the page `e` names. An entry is a 16 KB page's address >> 12, bit 0 set where there is one. One page
+/// holds [`LIST_ENTRIES`] of them; a larger surface's list has two levels, the first page naming, with bit 1
+/// set too, the pages that hold the entries. Anything else is refused: what follows the list in guest RAM is
+/// not part of it, and an entry misread there is a page of something else that a write-back would destroy.
+fn flat_list(n: usize, read: impl Fn(Option<u32>, usize) -> Option<Vec<u32>>) -> Option<Vec<u32>> {
+    let all = if n <= LIST_ENTRIES {
+        read(None, n)?
+    } else {
+        let lists = n.div_ceil(LIST_ENTRIES);
+        let top = read(None, LIST_ENTRIES)?;
+        if lists > LIST_ENTRIES || top[..lists].iter().any(|&e| e & 3 != 3) || top[lists..].iter().any(|&e| e & 1 != 0) {
+            return None;
+        }
+        let mut all = Vec::with_capacity(n);
+        for (i, &e) in top[..lists].iter().enumerate() {
+            all.extend(read(Some(e), (n - i * LIST_ENTRIES).min(LIST_ENTRIES))?);
+        }
+        all
+    };
+    (!all.iter().any(|&e| e & 3 == 3)).then_some(all)
 }
 
 /// Maps (again) an object's guest pages; a plain buffer's object is a buffer over them.

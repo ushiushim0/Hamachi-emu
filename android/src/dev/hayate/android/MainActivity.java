@@ -59,6 +59,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final int[] bootDims = new int[2];
     private KeyBar keyBar;
     private LinearLayout controlDock;
+    private PerfHud hud;
     private LinearLayout bootPanel;
     private TextView bootTitle, bootLog;
     private ProgressBar bootSpinner;
@@ -156,6 +157,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         root.addView(keyBar, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
+        hud = new PerfHud(this);
+        hud.setVisibility(View.GONE);
+        FrameLayout.LayoutParams hudLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+        hudLp.setMargins(Ui.dp(this, 8), Ui.dp(this, 8), 0, 0);
+        root.addView(hud, hudLp);
+
         controlDock = buildControlDock();
         FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
@@ -183,6 +191,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 root.post(this::panAboveKeyboard);
             }
             Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+            FrameLayout.LayoutParams hp = (FrameLayout.LayoutParams) hud.getLayoutParams();
+            if (hp.leftMargin != Ui.dp(this, 8) + cut.left || hp.topMargin != Ui.dp(this, 8) + cut.top) {
+                hp.leftMargin = Ui.dp(this, 8) + cut.left;
+                hp.topMargin = Ui.dp(this, 8) + cut.top;
+                hud.setLayoutParams(hp);
+            }
             FrameLayout.LayoutParams dp = (FrameLayout.LayoutParams) controlDock.getLayoutParams();
             int rightMargin = Ui.dp(this, 14) + cut.right;
             int bottomMargin = Ui.dp(this, 14) + cut.bottom;
@@ -713,6 +727,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }
             }
             if (in.hasExtra("px")) display.pointerAt(in.getIntExtra("px", 0), in.getIntExtra("py", 0));
+            // At the pointer: --ez click true, --ez button true|false (held, for a drag), --ei wheel n.
+            if (in.getBooleanExtra("click", false)) {
+                display.postDelayed(() -> Native.mouseButton(0, true), 60);
+                display.postDelayed(() -> Native.mouseButton(0, false), 140);
+            }
+            if (in.hasExtra("button")) Native.mouseButton(0, in.getBooleanExtra("button", false));
+            if (in.hasExtra("wheel")) Native.wheel(in.getIntExtra("wheel", 0), 0);
             if (in.getBooleanExtra("menu", false)) menu();
             if (in.hasExtra("ime")) {
                 if (in.getBooleanExtra("ime", true) != display.keyboardShown()) display.toggleKeyboard();
@@ -756,9 +777,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (focus) hideBars();
     }
 
+    /** Shows or hides the performance overlay as Settings says (read again on each return). */
+    private void applyHud() {
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        hud.configure(AppSettings.hud(this), AppSettings.hudItems(this), version);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        hud.configure(false, 0, null);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        applyHud();
         if (mac != null) {
             // Settings may have changed while away (input & adaptive display apply at once).
             Machines.Mac now = Machines.load(this, mac.dir);

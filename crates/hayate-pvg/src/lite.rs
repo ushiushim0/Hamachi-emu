@@ -40,6 +40,22 @@ impl Lite {
         unsafe { hv_pvg_lite_task_read(self.0, task, offset, to.as_mut_ptr().cast(), to.len() as u32) == 0 }
     }
 
+    /// Writes `bytes` at a task's offset; false (and nothing written past there) where a page is not mapped.
+    pub fn task_write(&self, task: u32, offset: u64, bytes: &[u8]) -> bool {
+        const PAGE: u64 = 1 << 14;
+        let mut done = 0;
+        while done < bytes.len() {
+            let at = offset + done as u64;
+            let inside = (at % PAGE) as usize;
+            let n = (PAGE as usize - inside).min(bytes.len() - done);
+            let page = unsafe { hv_pvg_lite_task_page(self.0, task, at) };
+            let Some(to) = (page != 0).then(|| self.page(page)).flatten() else { return false };
+            unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr().add(done), to.add(inside), n) };
+            done += n;
+        }
+        true
+    }
+
     pub fn task_objects(&self, task: u32) -> u64 {
         unsafe { hv_pvg_lite_task_objects(self.0, task) }
     }

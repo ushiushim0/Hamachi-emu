@@ -206,6 +206,13 @@ pub struct Replay {
     /// The compute encoder's buffers (index, ref, offset), and the indices its kernel writes.
     kernel_bufs: Vec<(u32, u32, u64)>,
     kernel_writes: std::sync::Arc<[u32]>,
+    /// The same of its textures (index, ref).
+    kernel_textures: Vec<(u32, u32)>,
+    kernel_texture_writes: std::sync::Arc<[u32]>,
+    /// The exec came as macOS 13 sends them: its resources' flags do not say what it writes. The textures it
+    /// was found to write are in `wrote`.
+    pub unflagged: bool,
+    wrote: Vec<u32>,
     /// The current exec's {ref, flags}.
     cur_res: Vec<(u32, u32)>,
     /// GPU time of the execs completed since the stats line (us), and the longest (us, exec, draws, passes).
@@ -362,7 +369,7 @@ impl Replay {
 
     pub fn new(objects: Objects) -> Result<Replay, String> {
         let queue = objects.device().new_command_queue().map_err(|e| format!("queue: {e}"))?;
-        Ok(Replay { last_write: Default::default(), objects, queue, counts: Counts::default(), pipeline_set: false, pass_draws: 0, scan_trace: false, scan_target: None, scan_src: None, copy_pass: false, blit_pass: None, copy_checks: Vec::new(), last_pipeline: 0, pre: PrePass::default(), dump: None, frag_bufs: Default::default(), vert_bufs: Default::default(), label: String::new(), skip_label: String::new(), to_rgba8: None, synced_buffers: Vec::new(), blit_ranges: Vec::new(), kernel_outs: Vec::new(), kernel_bufs: Vec::new(), kernel_writes: Vec::new().into(), cur_res: Vec::new(), gpu: (0, (0, 0, 0, 0)), at_start: (0, 0), first_target: String::new(), longest_target: String::new() })
+        Ok(Replay { last_write: Default::default(), objects, queue, counts: Counts::default(), pipeline_set: false, pass_draws: 0, scan_trace: false, scan_target: None, scan_src: None, copy_pass: false, blit_pass: None, copy_checks: Vec::new(), last_pipeline: 0, pre: PrePass::default(), dump: None, frag_bufs: Default::default(), vert_bufs: Default::default(), label: String::new(), skip_label: String::new(), to_rgba8: None, synced_buffers: Vec::new(), blit_ranges: Vec::new(), kernel_outs: Vec::new(), kernel_bufs: Vec::new(), kernel_writes: Vec::new().into(), kernel_textures: Vec::new(), kernel_texture_writes: Vec::new().into(), unflagged: false, wrote: Vec::new(), cur_res: Vec::new(), gpu: (0, (0, 0, 0, 0)), at_start: (0, 0), first_target: String::new(), longest_target: String::new() })
     }
 
     fn note<T>(&mut self, what: &str, r: Result<T, metal2vulkan_runtime::Error>) {
@@ -542,22 +549,35 @@ impl Replay {
             }
         }
         for &r in &f.out_objects {
+            if self.moved(&f, r) {
+                continue;
+            }
             if let Some(o) = self.objects.known(f.task, r) {
                 o.copy_out();
             }
         }
-        for m in f.out_surfaces {
+        for &m in &f.out_surfaces {
+            if self.unflagged && !self.objects.surface_in_place(m) {
+                eprintln!("hengevm: pvg-vk: exec {}: surface {m} is no longer in the pages it was drawn for", f.exec);
+                continue;
+            }
             if let Some(s) = self.objects.surfaces.get_mut(&m) {
                 s.copy_out();
             }
         }
         for &b in &f.out_buffers {
+            if self.moved(&f, b) {
+                continue;
+            }
             if let Some(o) = self.objects.known(f.task, b) {
                 o.copy_out();
             }
         }
         for &(b, at, len) in &f.out_ranges {
             if f.out_objects.contains(&b) || f.out_buffers.contains(&b) {
+                continue;
+            }
+            if self.moved(&f, b) {
                 continue;
             }
             if let Some(o) = self.objects.known(f.task, b) {
@@ -568,10 +588,22 @@ impl Replay {
             if f.out_objects.contains(&k.r) || f.out_buffers.contains(&k.r) {
                 continue;
             }
+            if self.moved(&f, k.r) {
+                continue;
+            }
             if let Some(o) = self.objects.known(f.task, k.r) {
                 o.copy_out_changed(k.at, &k.before);
             }
         }
+    }
+
+    /// macOS 13: an object whose pages are not those an exec drew it for, so nothing of it may go back.
+    fn moved(&self, f: &InFlight, r: u32) -> bool {
+        let moved = self.unflagged && !self.objects.object_in_place(f.task, r);
+        if moved {
+            eprintln!("hengevm: pvg-vk: exec {} task {}: ref {r} is no longer in the pages it was drawn for", f.exec, f.task);
+        }
+        moved
     }
 
     fn exec_of(&mut self, args: &[u32], mut synced_surfaces: Vec<u64>, synced_buffers: Vec<u32>) -> Option<InFlight> {
@@ -597,6 +629,7 @@ impl Replay {
         self.cur_res.extend_from_slice(&res);
         self.blit_ranges.clear();
         self.kernel_outs.clear();
+        self.wrote.clear();
         let mut blit: Option<BlitCommandEncoder> = None;
         let mut sync_after = false;
         self.synced_buffers = synced_buffers;
@@ -762,6 +795,8 @@ impl Replay {
                 self.vert_bufs.retain(|&k, _| k < 1000);
                 self.kernel_bufs.clear();
                 self.kernel_writes = Vec::new().into();
+                self.kernel_textures.clear();
+                self.kernel_texture_writes = Vec::new().into();
                 match cb.compute_command_encoder() {
                     Ok(c) => {
                         e = Some(Encoder::Compute(c));
@@ -940,6 +975,15 @@ impl Replay {
                 }
             }
         }
+        for r in std::mem::take(&mut self.wrote) {
+            let backing = self.objects.backing(task, r);
+            if let Some(m) = backing.surface.filter(|m| !out_surfaces.contains(m)) {
+                out_surfaces.push(m);
+            }
+            if let Some(b) = backing.buffer.filter(|b| !out_buffers.contains(b)) {
+                out_buffers.push(b);
+            }
+        }
         for &m in &out_surfaces {
             self.last_write.insert(m, self.counts.execs);
         }
@@ -1024,6 +1068,10 @@ impl Replay {
                 };
                 self.note("texture page copy", res);
             }
+        }
+        if l.generate && !down && tex.mipmap_level_count() > 1 {
+            let res = b.generate_mipmaps(&tex);
+            self.note("mipmaps of a paged texture", res);
         }
     }
 
@@ -1201,6 +1249,10 @@ impl Replay {
             }
             attach!(d.color_attachments[i], o);
             d.color_attachments[i].clear_color = ClearColor::new(r.f64(o + 0x1c), r.f64(o + 0x24), r.f64(o + 0x2c), r.f64(o + 0x34));
+        }
+        for o in (0..color_ref.len()).map(|i| 0x4c + i * 0x3c) {
+            self.wrote_texture(r.u32(o));
+            self.wrote_texture(r.u32(o + 4));
         }
         // A color in a texture over a plain buffer: its pixels go back as a kernel's output does.
         for &rf in color_ref.iter().filter(|&&rf| rf != 0) {
@@ -1846,6 +1898,12 @@ impl Replay {
         if trace_tasks(self.counts.execs) {
             eprintln!("trace: exec {} task {task} dispatch ({}) writes {:?} buffers {:?}", self.counts.execs, self.label, self.kernel_writes, self.kernel_bufs);
         }
+        for i in 0..self.kernel_textures.len() {
+            let (index, r) = self.kernel_textures[i];
+            if self.kernel_texture_writes.contains(&index) {
+                self.wrote_texture(r);
+            }
+        }
         for i in 0..self.kernel_bufs.len() {
             let (index, r, at) = self.kernel_bufs[i];
             // A kernel that may write any of them (its reflection refused): a large one is more likely
@@ -1855,6 +1913,13 @@ impl Replay {
             if self.kernel_writes.contains(&index) && !(any && self.objects.known(task, r).is_some_and(|o| o.length > LARGE)) {
                 self.written_from(task, r, at);
             }
+        }
+    }
+
+    /// The exec writes texture `r`, which only a macOS 13 guest leaves to be found out.
+    fn wrote_texture(&mut self, r: u32) {
+        if self.unflagged && r != 0 && !self.wrote.contains(&r) {
+            self.wrote.push(r);
         }
     }
 
@@ -1907,6 +1972,7 @@ impl Replay {
             208 => match self.objects.made(task, r.u32(0)) {
                 Made::Compute(state) => {
                     self.pipeline_set = true;
+                    self.kernel_texture_writes = self.objects.known(task, r.u32(0)).map(|o| o.kernel_texture_writes.clone()).unwrap_or_else(|| Vec::new().into());
                     self.kernel_writes = self.objects.known(task, r.u32(0)).map(|o| o.kernel_writes.clone()).unwrap_or_else(|| Vec::new().into());
                     e.set_compute_pipeline_state(&state)
                 }
@@ -1941,6 +2007,8 @@ impl Replay {
                 for i in 0..count {
                     let t = self.objects.texture(task, r.u32(8 + i as usize * 4));
                     self.vert_bufs.insert(1000 + index + i, (r.u32(8 + i as usize * 4), 0));
+                    self.kernel_textures.retain(|t| t.0 != index + i);
+                    self.kernel_textures.push((index + i, r.u32(8 + i as usize * 4)));
                     out = out.and(e.set_texture(t.as_ref(), index + i));
                 }
                 out
@@ -2184,6 +2252,8 @@ impl Replay {
                 self.blit_wrote(r.u32(4), r.u64(0x38), image.saturating_mul(size.depth as u64));
             }
             306 => self.blit_wrote(r.u32(0), r.u64(4), r.u64(12)),
+            300 | 303 => self.wrote_texture(r.u32(4)),
+            307 => self.wrote_texture(r.u32(0)),
             _ => {}
         }
         let res = match tag {

@@ -273,4 +273,16 @@
     <string name="home_about">About Hamachi</string>
     <string name="settings_storage_memory">Use storage as memory</string>
     <string name="settings_storage_memory_note">Keeps the Mac\'s memory in a file on the phone\'s storage. Android is less likely to close Hamachi when memory runs short, but the Mac is slower and more is written to storage. Takes effect at the next start.</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_hud">Performance overlay</string>
+    <string name="settings_hud">Show in the top left</string>
+    <string name="settings_hud_note">Over the Mac\'s screen, like a performance HUD.</string>
+    <string name="hud_fps_item">Frame rate (FPS)</string>
+    <string name="hud_fps_note">Frames macOS drew in the last second. A still screen shows 0.</string>
+    <string name="hud_cpu_item">CPU use</string>
+    <string name="hud_mem_item">Memory</string>
+    <string name="hud_gpu_item">GPU use (some phones only)</string>
+    <string name="hud_temp_item">Temperature</string>
+    <string name="hud_graph_item">Graphs</string>
+    <string name="settings_section_about">About</string>
 </resources>

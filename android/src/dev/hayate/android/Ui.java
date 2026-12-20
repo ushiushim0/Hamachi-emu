@@ -91,7 +91,7 @@ final class Ui {
         ZONE_RED = BAD;
     }
 
-    /** The theme the user chose (Settings in the About screen): system, dark or light. */
+    /** The theme the user chose (Settings, from Home): system, dark or light. */
     static int themeChoice(Context c) {
         return c.getSharedPreferences("app", Context.MODE_PRIVATE).getInt("theme", THEME_SYSTEM);
     }

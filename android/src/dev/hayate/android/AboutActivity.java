@@ -12,7 +12,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** About Hamachi: its version and who makes it, the look (system, dark or light), source and licenses. */
+/** About Hamachi: its version and who makes it, the restore images kept, source and licenses (the look is in Settings). */
 public final class AboutActivity extends Activity {
     private static final String REPO = "https://github.com/ushiushim0/Hamachi-emu";
 
@@ -41,21 +41,6 @@ public final class AboutActivity extends Activity {
         tag.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), 0);
         head.addView(tag);
         col.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        // Look.
-        col.addView(Ui.heading(this, getString(R.string.about_section_look)));
-        LinearLayout look = Ui.card(this);
-        int choice = Ui.themeChoice(this);
-        int[] order = {Ui.THEME_SYSTEM, Ui.THEME_DARK, Ui.THEME_LIGHT};
-        int sel = choice == Ui.THEME_DARK ? 1 : choice == Ui.THEME_LIGHT ? 2 : 0;
-        Ui.choiceRow(look, getString(R.string.about_theme),
-            new String[] {getString(R.string.about_theme_system), getString(R.string.about_theme_dark), getString(R.string.about_theme_light)},
-            sel, i -> {
-                if (order[i] == Ui.themeChoice(this)) return;
-                Ui.setThemeChoice(this, order[i]);
-                recreate();
-            });
-        col.addView(look);
 
         RestoreImages.addSection(this, col);
 

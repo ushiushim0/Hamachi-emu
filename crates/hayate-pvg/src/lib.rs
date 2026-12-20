@@ -409,6 +409,15 @@ impl Worker {
         let skip = (cmd[0] >> 16) as usize * 2;
         let args = cmd.get(3 + skip..).unwrap_or(&[]);
         let stamp = cmd[2];
+        // macOS 13's exec: as 0x43, but for its resource records.
+        let newer;
+        self.replay.unflagged |= op == 0x37;
+        let (op, args) = if op == 0x37 {
+            newer = exec_from_old(args);
+            (0x43, &newer[..])
+        } else {
+            (op, args)
+        };
         let mut flight: Option<replay::PresentFlight> = None;
         match op {
             0x43 | 0x45 if args.len() >= 3 => {
@@ -488,6 +497,7 @@ impl Worker {
                 self.synchronize(args)
             }
             0x34 => self.invalidate(args),
+            0x3b => self.compute_info(args),
             0x25 | 0x28 | 0x3f | 0x20 => {}
             _ => {
                 // A present: its frame converted on the GPU after the execs before it, shown once
@@ -582,7 +592,17 @@ impl Worker {
         let refs: Vec<u32> = a[2..2 + a[1] as usize].to_vec();
         let wanted: Vec<u32> = refs
             .into_iter()
-            .filter(|&r| self.replay.objects.known(task, r).is_some_and(|o| o.guest_backed && o.host_valid))
+            .filter(|&r| {
+                if !self.replay.objects.known(task, r).is_some_and(|o| o.guest_backed && o.host_valid) {
+                    return false;
+                }
+                // Only into the pages it was mapped from (Replay::moved).
+                let there = !self.replay.unflagged || self.replay.objects.known(task, r).is_none_or(|o| o.mapping.is_none()) || self.replay.objects.object_in_place(task, r);
+                if !there {
+                    eprintln!("hengevm: pvg-vk: synchronize task {task}: ref {r} is no longer in the pages it was mapped from");
+                }
+                there
+            })
             .collect();
         if wanted.is_empty() {
             return;
@@ -603,6 +623,34 @@ impl Worker {
             if let Some(o) = self.replay.objects.known(task, r) {
                 o.copy_out();
             }
+        }
+    }
+
+    /// macOS 13 asks for a compute pipeline's limits with a command of its own (later systems with an info
+    /// encoder): `{task, ref, one past the last key it knows, room for pairs, u64 task offset}`. The answer is
+    /// {key, value} pairs there, zeros after the last.
+    fn compute_info(&mut self, a: &[u32]) {
+        if a.len() < 6 {
+            return;
+        }
+        let (task, r, keys, room, at) = (a[0], a[1], a[2], a[3] as usize, (a[5] as u64) << 32 | a[4] as u64);
+        let (threads, width) = match self.replay.objects.made(task, r) {
+            objects::Made::Compute(p) => (p.max_total_threads_per_threadgroup() as u32, p.thread_execution_width() as u32),
+            _ => {
+                self.replay.objects.complain(format!("compute info: ref {r} is no compute pipeline"));
+                (512, 32)
+            }
+        };
+        let mut out: Vec<u8> = Vec::new();
+        for (key, value) in [(1u32, threads), (3, width), (4, 0)].into_iter().filter(|&(k, _)| k < keys).take(room) {
+            out.extend_from_slice(&key.to_le_bytes());
+            out.extend_from_slice(&value.to_le_bytes());
+        }
+        if out.len() / 8 < room {
+            out.extend_from_slice(&[0; 8]);
+        }
+        if !self.lite.task_write(task, at, &out) {
+            self.replay.objects.complain(format!("compute info: task {task} offset {at:#x} not mapped"));
         }
     }
 
@@ -629,6 +677,24 @@ impl Worker {
             }
         }
     }
+}
+
+/// The arguments of macOS 13's exec (op 0x37) as those of 0x43. Its resource records are 24 bytes: the ref, four
+/// bytes as an invalidate's (clear host valid, set host valid, clear guest valid, set guest valid), 16 unused.
+fn exec_from_old(a: &[u32]) -> Vec<u32> {
+    if a.len() < 3 {
+        return a.to_vec();
+    }
+    let n = a[1] as usize;
+    let Some(rest) = n.checked_mul(6).and_then(|w| a.get(3 + w..)) else { return vec![a[0], 0, 0] };
+    let mut out = a[..3].to_vec();
+    for r in a[3..3 + n * 6].chunks_exact(6) {
+        let ops = r[1].to_le_bytes();
+        out.push(r[0]);
+        out.push((ops[0] != 0) as u32 | ((ops[2] != 0) as u32) << 1);
+    }
+    out.extend_from_slice(rest);
+    out
 }
 
 /// `hv_pvg_metal_create`: a replayer on the system's Vulkan device, or NULL (pvg_lite then

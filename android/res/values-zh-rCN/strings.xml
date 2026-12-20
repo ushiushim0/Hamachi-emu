@@ -273,4 +273,16 @@
     <string name="home_about">关于 Hamachi</string>
     <string name="settings_storage_memory">将存储用作内存</string>
     <string name="settings_storage_memory_note">将 Mac 的内存放在手机存储中的文件里。内存不足时 Android 不太容易关闭 Hamachi，但 Mac 会变慢，并且会向存储写入更多数据。下次启动时生效。</string>
+    <string name="settings_title">设置</string>
+    <string name="settings_section_hud">性能显示</string>
+    <string name="settings_hud">在左上角显示</string>
+    <string name="settings_hud_note">叠加显示在 Mac 画面上。</string>
+    <string name="hud_fps_item">帧率 (FPS)</string>
+    <string name="hud_fps_note">macOS 在最近 1 秒内绘制的帧数。画面静止时为 0。</string>
+    <string name="hud_cpu_item">CPU 占用率</string>
+    <string name="hud_mem_item">内存</string>
+    <string name="hud_gpu_item">GPU 占用率（仅部分设备）</string>
+    <string name="hud_temp_item">温度</string>
+    <string name="hud_graph_item">图表</string>
+    <string name="settings_section_about">关于</string>
 </resources>
