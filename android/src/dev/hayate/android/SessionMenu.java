@@ -32,6 +32,8 @@ final class SessionMenu {
 
         void home();
 
+        void suspend();
+
         void shutDown();
 
         void forceStop();
@@ -131,6 +133,17 @@ final class SessionMenu {
         if (running) {
             Ui.spacer(panel, 12);
             LinearLayout rows = Ui.card(a);
+            LinearLayout suspend = Ui.iconRow(a, R.drawable.ic_suspend, "", null, Ui.TEXT, false, v -> {
+                hide();
+                act.suspend();
+            });
+            android.text.SpannableStringBuilder words = new android.text.SpannableStringBuilder(a.getString(R.string.menu_suspend));
+            int noteAt = words.append('\n').length();
+            words.append(a.getString(R.string.menu_suspend_note));
+            words.setSpan(new android.text.style.RelativeSizeSpan(0.8f), noteAt, words.length(), 0);
+            words.setSpan(new android.text.style.ForegroundColorSpan(Ui.DIM), noteAt, words.length(), 0);
+            ((TextView) suspend.getChildAt(1)).setText(words);
+            if (Native.gpuFrames() > 0) Ui.addRow(rows, suspend); // not while it boots still
             Ui.addRow(rows, Ui.iconRow(a, R.drawable.ic_power, a.getString(R.string.menu_shutdown), null, Ui.TEXT, false, v -> {
                 hide();
                 act.shutDown();

@@ -205,6 +205,14 @@ public final class HomeActivity extends Activity {
             bp.leftMargin = Ui.dp(this, 10);
             head.addView(tag, bp);
         }
+        boolean suspended = !isRunning && m.suspended();
+        if (suspended) {
+            TextView tag = Ui.statusTag(this, getString(R.string.home_suspended_badge), Ui.ACCENT);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bp.leftMargin = Ui.dp(this, 10);
+            head.addView(tag, bp);
+        }
         c.addView(head);
 
         Ui.spacer(c, 14);
@@ -228,12 +236,18 @@ public final class HomeActivity extends Activity {
         } else if (running != null && !isRunning) {
             Ui.spacer(c, 8);
             c.addView(Ui.text(this, getString(R.string.home_another_running), 13, Ui.DIM));
+        } else if (suspended) {
+            Machines.Suspended s = Machines.Suspended.read(m);
+            if (s == null || s.appUpdated != Machines.appUpdated(this)) {
+                Ui.spacer(c, 8);
+                c.addView(Ui.text(this, getString(R.string.home_suspended_updated), 13, Ui.WARN));
+            }
         }
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(this, 16), 0, 0);
-        TextView go = Ui.pill(this, R.drawable.ic_play, getString(isRunning ? R.string.home_open : R.string.home_start), true, v ->
+        TextView go = Ui.pill(this, R.drawable.ic_play, getString(isRunning ? R.string.home_open : suspended ? R.string.home_resume : R.string.home_start), true, v ->
             startActivity(new Intent(this, MainActivity.class).putExtra("dir", m.dir.getAbsolutePath())));
         boolean can = problem == null && installing == null && (running == null || isRunning);
         go.setEnabled(can);

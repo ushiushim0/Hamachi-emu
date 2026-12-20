@@ -69,6 +69,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Machines.Mac mac;
     private long startedAt;
     private boolean ended, shuttingDown, showLog;
+    /** The Mac's screen in millimetres as started or resized last, its cores and memory: a suspended Mac needs the same again. */
+    private int macWMm, macHMm, macCpus, macRamMb;
+    /** Over everything while the Mac is being suspended. */
+    private LinearLayout suspendPanel;
+    private TextView suspendTitle;
+    private long suspendingSince;
+    private boolean resumeSeen;
 
     private final Runnable pendingResize = this::applyAdaptiveResize;
 
@@ -308,6 +315,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         h = Math.max(240, Math.min(4096, h & ~7));
         macW = w;
         macH = h;
+        macWMm = wMm;
+        macHMm = hMm;
         display.macW = w;
         display.macH = h;
         try {
@@ -435,12 +444,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             stopped(getString(R.string.home_cannot_start, problem));
             return;
         }
+        int ram = in.getIntExtra("ram", mac.ramMb);
+        macCpus = mac.cpus;
+        Machines.Suspended was = Machines.Suspended.read(mac);
+        if (was != null) {
+            screen = new int[] {was.width, was.height, was.widthMm, was.heightMm};
+            macCpus = was.cpus;
+            ram = was.ramMb;
+        }
+        macRamMb = ram;
         macW = screen[0];
         macH = screen[1];
+        macWMm = screen[2];
+        macHMm = screen[3];
         display.macW = macW;
         display.macH = macH;
         root.requestLayout();
-        int ram = in.getIntExtra("ram", mac.ramMb);
         String args = in.getStringExtra("bootArgs");
         String gpu = in.getStringExtra("gpu");
         String gpuLib = gpu == null ? new File(getApplicationInfo().nativeLibraryDir, "libreims_vgpu.so").getAbsolutePath() : ("none".equals(gpu) ? "" : gpu);
@@ -450,7 +469,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (Exception ignored) {
         }
         MacService.start(this, mac.name);
-        Native.setEnv("HAYATE_CPUS=" + mac.cpus);
+        Native.setEnv("HAYATE_CPUS=" + macCpus);
         Native.setEnv("HV_CURSOR_SCALE=" + mac.cursorScale);
         Native.setEnv(Machines.ramFileEnv(this, mac.storageMemory, ram));
         // Apply selected custom Vulkan driver (e.g. Mesa Turnip via libadrenotools), if configured.
@@ -486,9 +505,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         long secs = (System.currentTimeMillis() - startedAt) / 1000;
         long gpuFrames = 0;
         switch (s) {
+            case Native.RESUMING:
+                bootPanel.setVisibility(View.VISIBLE);
+                bootTitle.setText(getString(R.string.boot_resuming, mac.name));
+                break;
+            case Native.SUSPENDING:
+                if (suspendingSince == 0) showSuspending(); // the activity was made again meanwhile
+                suspendTitle.setText(getString(R.string.boot_suspending, mac.name, (System.currentTimeMillis() - suspendingSince) / 1000));
+                break;
+            case Native.SUSPENDED:
+                ended = true;
+                Machines.runningFile(this).delete();
+                goHome(true);
+                return;
             case Native.RUNNING:
+                if (suspendingSince != 0) suspendFailed();
+                if (!resumeSeen) afterResume();
                 gpuFrames = Native.gpuFrames();
-                if (gpuFrames > 0) {
+                // One that goes on shows its last picture at once; macOS may draw nothing new for a while.
+                if (gpuFrames > 0 || Native.resumed() == 1) {
                     if (bootImage.getVisibility() != View.GONE) {
                         bootImage.setVisibility(View.GONE);
                         bootImage.setImageDrawable(null);
@@ -549,6 +584,80 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private final Runnable tick = this::showState;
 
+    /** Once the Mac runs: whether it went on where it was suspended; what was said of that state is used up with it. */
+    private void afterResume() {
+        resumeSeen = true;
+        int r = Native.resumed();
+        if (r == 0) return;
+        if (!mac.suspended()) new File(mac.dir, Machines.STATE_INFO).delete();
+        if (r == 2) android.widget.Toast.makeText(this, R.string.resume_refused, android.widget.Toast.LENGTH_LONG).show();
+        // The window may have another shape than when it was suspended (folded, turned).
+        if (mac.adaptiveDisplay && mac.screen != Machines.SCREEN_WIDE && root.getWidth() > 0) {
+            lastWinW = root.getWidth();
+            lastWinH = root.getHeight();
+            applyAdaptiveResize();
+        }
+    }
+
+    /** The menu's Suspend: the whole Mac into a file beside its disk, then home; the next start goes on from it. */
+    private void suspend() {
+        if (ended || mac == null || !Native.running() || suspendingSince != 0) return;
+        long need = Machines.suspendBytes(macRamMb);
+        if (mac.dir.getUsableSpace() < need) {
+            android.widget.Toast.makeText(this, getString(R.string.suspend_no_space, Ui.bytes(need)), android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        Machines.Suspended s = new Machines.Suspended();
+        s.width = macW;
+        s.height = macH;
+        s.widthMm = macWMm;
+        s.heightMm = macHMm;
+        s.cpus = macCpus;
+        s.ramMb = macRamMb;
+        s.appUpdated = Machines.appUpdated(this);
+        try {
+            s.write(mac.dir);
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, R.string.suspend_failed, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (display.keyboardShown()) display.toggleKeyboard();
+        showSuspending();
+        if (Native.suspend()) showState();
+        else suspendFailed();
+    }
+
+    /** Over everything, touches too: the Mac stands still while it is saved. */
+    private void showSuspending() {
+        suspendingSince = System.currentTimeMillis();
+        if (suspendPanel == null) {
+            suspendPanel = new LinearLayout(this);
+            suspendPanel.setOrientation(LinearLayout.VERTICAL);
+            suspendPanel.setGravity(Gravity.CENTER);
+            suspendPanel.setBackgroundColor(0xcc000000);
+            suspendPanel.setClickable(true);
+            suspendTitle = Ui.tnum(Ui.text(this, "", 19, Ui.TEXT));
+            suspendTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            suspendTitle.setGravity(Gravity.CENTER);
+            suspendPanel.addView(suspendTitle);
+            ProgressBar spin = new ProgressBar(this);
+            spin.setIndeterminateTintList(ColorStateList.valueOf(Ui.PRIMARY_BG));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
+            sp.topMargin = Ui.dp(this, 16);
+            suspendPanel.addView(spin, sp);
+        }
+        suspendTitle.setText(getString(R.string.boot_suspending, mac.name, 0L));
+        root.addView(suspendPanel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** It could not be saved (no room, mostly) and runs on. */
+    private void suspendFailed() {
+        suspendingSince = 0;
+        root.removeView(suspendPanel);
+        new File(mac.dir, Machines.STATE_INFO).delete();
+        android.widget.Toast.makeText(this, R.string.suspend_failed, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     /** The Mac is off: say why, and offer the home screen, which ends this process (one Mac each). */
     private void stopped(String why) {
         if (ended) return;
@@ -601,6 +710,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void onBackPressed() {
+        if (suspendingSince != 0 && !ended) return;
         if (sessionMenu != null && sessionMenu.showing()) {
             sessionMenu.hide();
             return;
@@ -679,6 +789,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
 
             @Override
+            public void suspend() {
+                MainActivity.this.suspend();
+            }
+
+            @Override
             public void shutDown() {
                 shuttingDown = true;
                 Native.powerButton();
@@ -735,6 +850,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (in.hasExtra("button")) Native.mouseButton(0, in.getBooleanExtra("button", false));
             if (in.hasExtra("wheel")) Native.wheel(in.getIntExtra("wheel", 0), 0);
             if (in.getBooleanExtra("menu", false)) menu();
+            if (in.getBooleanExtra("suspend", false)) suspend();
             if (in.hasExtra("ime")) {
                 if (in.getBooleanExtra("ime", true) != display.keyboardShown()) display.toggleKeyboard();
             }

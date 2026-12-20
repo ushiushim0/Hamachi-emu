@@ -19,6 +19,9 @@ final class Machines {
     /** In a Mac's folder: the macOS installed on it, by name (NewMacActivity writes it when the install ends). */
     static final String INSTALLED = "installed";
 
+    /** In a suspended Mac's folder: the whole Mac as it stood (the engine's), and what it ran with (the app's). */
+    static final String STATE = "suspended.state", STATE_INFO = "suspended.info";
+
     static final int SCREEN_STANDARD = 0, SCREEN_SHARP = 1, SCREEN_WIDE = 2;
     static final int TOUCH_DIRECT = 0, TOUCH_TRACKPAD = 1, TOUCH_NATIVE = 2;
 
@@ -99,10 +102,64 @@ final class Machines {
             return n;
         }
 
+        /** Whether the next start goes on where it was suspended. */
+        boolean suspended() {
+            return new File(dir, STATE).exists();
+        }
+
         /** The disk's size as macOS sees it. */
         long diskBytes() {
             return new File(dir, "disk.img").length();
         }
+    }
+
+    /** What a suspended Mac ran with: it only goes on with the same, whatever its settings say by now. */
+    static final class Suspended {
+        int width, height, widthMm, heightMm, cpus, ramMb;
+        /** When this app was installed or updated last: after an update the engine may refuse the state. */
+        long appUpdated;
+
+        void write(File dir) throws java.io.IOException {
+            Files.write(new File(dir, STATE_INFO).toPath(), (width + " " + height + " " + widthMm + " " + heightMm + " " + cpus + " "
+                + ramMb + " " + appUpdated).getBytes(StandardCharsets.UTF_8));
+        }
+
+        /** Null when this Mac is not suspended. */
+        static Suspended read(Mac m) {
+            if (!m.suspended()) return null;
+            try {
+                String[] w = new String(Files.readAllBytes(new File(m.dir, STATE_INFO).toPath()), StandardCharsets.UTF_8).trim().split(" ");
+                Suspended s = new Suspended();
+                s.width = Integer.parseInt(w[0]);
+                s.height = Integer.parseInt(w[1]);
+                s.widthMm = Integer.parseInt(w[2]);
+                s.heightMm = Integer.parseInt(w[3]);
+                s.cpus = Integer.parseInt(w[4]);
+                s.ramMb = Integer.parseInt(w[5]);
+                s.appUpdated = Long.parseLong(w[6]);
+                return s;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+    }
+
+    static long appUpdated(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Free space suspending asks for: all of the Mac's memory, and what the GPU holds. */
+    static long suspendBytes(int ramMb) {
+        return ((long) ramMb + 512) << 20;
+    }
+
+    /** Drops a suspended state: the next start is a usual one. */
+    static void discardSuspended(File dir) {
+        for (String f : new String[] {STATE, STATE + ".root", STATE + ".aux", STATE_INFO}) new File(dir, f).delete();
     }
 
     private Machines() {}

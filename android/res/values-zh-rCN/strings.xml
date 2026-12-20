@@ -285,4 +285,18 @@
     <string name="hud_temp_item">温度</string>
     <string name="hud_graph_item">图表</string>
     <string name="settings_section_about">关于</string>
+    <string name="menu_suspend">挂起</string>
+    <string name="menu_suspend_note">保存当前状态并关闭，下次将从此处继续。</string>
+    <string name="boot_suspending">正在挂起 %1$s… %2$d 秒</string>
+    <string name="boot_resuming">正在恢复 %1$s…</string>
+    <string name="suspend_failed">无法挂起，Mac 仍在运行。</string>
+    <string name="suspend_no_space">可用空间不足，无法挂起。需要 %1$s 可用空间。</string>
+    <string name="resume_refused">无法恢复，已正常启动 Mac。</string>
+    <string name="home_suspended_badge">已挂起</string>
+    <string name="home_resume">恢复</string>
+    <string name="home_suspended_updated">此 Mac 挂起后，Hamachi 已更新。如果无法恢复，将会正常启动，未保存的数据将会丢失。</string>
+    <string name="settings_discard_suspended">丢弃挂起状态</string>
+    <string name="dialog_discard_suspended_title">要丢弃挂起状态吗？</string>
+    <string name="dialog_discard_suspended_message">下次将会正常启动 Mac。macOS 中未保存的数据将会丢失。</string>
+    <string name="dialog_discard">丢弃</string>
 </resources>

@@ -285,4 +285,18 @@
     <string name="hud_temp_item">温度</string>
     <string name="hud_graph_item">グラフ</string>
     <string name="settings_section_about">情報</string>
+    <string name="menu_suspend">中断</string>
+    <string name="menu_suspend_note">現在の状態を保存して終了します。次回はここから再開します。</string>
+    <string name="boot_suspending">%1$s を中断しています… %2$d 秒</string>
+    <string name="boot_resuming">%1$s を再開しています…</string>
+    <string name="suspend_failed">中断できませんでした。Mac は実行中のままです。</string>
+    <string name="suspend_no_space">空き容量が不足しているため中断できません。%1$s の空き容量が必要です。</string>
+    <string name="resume_refused">再開できなかったため、Mac を通常起動しました。</string>
+    <string name="home_suspended_badge">中断中</string>
+    <string name="home_resume">再開</string>
+    <string name="home_suspended_updated">この Mac の中断後に Hamachi がアップデートされました。再開できない場合は通常起動し、macOS の未保存データは失われます。</string>
+    <string name="settings_discard_suspended">中断した状態を破棄</string>
+    <string name="dialog_discard_suspended_title">中断した状態を破棄しますか？</string>
+    <string name="dialog_discard_suspended_message">次回は通常起動します。macOS の未保存データは失われます。</string>
+    <string name="dialog_discard">破棄</string>
 </resources>

@@ -285,4 +285,18 @@
     <string name="hud_temp_item">Temperature</string>
     <string name="hud_graph_item">Graphs</string>
     <string name="settings_section_about">About</string>
+    <string name="menu_suspend">Suspend</string>
+    <string name="menu_suspend_note">Save the current state and close. Resume where you left off.</string>
+    <string name="boot_suspending">Suspending %1$s… %2$d s</string>
+    <string name="boot_resuming">Resuming %1$s…</string>
+    <string name="suspend_failed">Could not suspend. The Mac is still running.</string>
+    <string name="suspend_no_space">Not enough storage to suspend. %1$s of free space is needed.</string>
+    <string name="resume_refused">Could not resume. The Mac started normally instead.</string>
+    <string name="home_suspended_badge">Suspended</string>
+    <string name="home_resume">Resume</string>
+    <string name="home_suspended_updated">Hamachi was updated after this Mac was suspended. If it cannot resume, it will start normally and unsaved work will be lost.</string>
+    <string name="settings_discard_suspended">Discard suspended state</string>
+    <string name="dialog_discard_suspended_title">Discard suspended state?</string>
+    <string name="dialog_discard_suspended_message">The Mac will start normally next time. Unsaved work in macOS will be lost.</string>
+    <string name="dialog_discard">Discard</string>
 </resources>

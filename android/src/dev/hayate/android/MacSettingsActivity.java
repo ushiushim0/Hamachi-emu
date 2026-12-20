@@ -229,6 +229,18 @@ public final class MacSettingsActivity extends Activity {
         // Manage / Delete Mac
         col.addView(Ui.heading(this, getString(R.string.settings_section_danger)));
         LinearLayout manageSec = Ui.card(this);
+        if (!running && mac.suspended()) {
+            LinearLayout[] discard = new LinearLayout[1];
+            discard[0] = Ui.iconRow(this, R.drawable.ic_suspend, getString(R.string.settings_discard_suspended), null, Ui.BAD, false, v ->
+                Ui.dialog(this, getString(R.string.dialog_discard_suspended_title), getString(R.string.dialog_discard_suspended_message),
+                    getString(R.string.dialog_discard), Ui.BAD, () -> {
+                        Machines.discardSuspended(mac.dir);
+                        discard[0].setEnabled(false);
+                        discard[0].setAlpha(0.45f);
+                    },
+                    getString(R.string.dialog_cancel)));
+            Ui.addRow(manageSec, discard[0]);
+        }
         LinearLayout deleteRow = Ui.iconRow(this, R.drawable.ic_trash, getString(R.string.settings_delete_mac),
             null, running ? Ui.FAINT : Ui.BAD, false, running ? null : v -> confirmDelete(used));
         if (running) deleteRow.setAlpha(0.45f);

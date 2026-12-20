@@ -60,10 +60,21 @@ final class Native {
     /** The Mac's power button, pressed briefly: macOS asks whether to shut down, restart or sleep. */
     static native void powerButton();
 
-    static final int NOT_STARTED = 0, RUNNING = 1, STOPPED = 2, RESET = 3, SHUT_DOWN = 4;
+    static final int NOT_STARTED = 0, RUNNING = 1, STOPPED = 2, RESET = 3, SHUT_DOWN = 4,
+        RESUMING = 5, SUSPENDING = 6, SUSPENDED = 7;
 
     /** One of the states above. */
     static native int state();
+
+    /**
+     * Saves the whole running Mac beside its disk (Machines.STATE) and stops it: SUSPENDING, some seconds, then
+     * SUSPENDED (end the process), or RUNNING again when it could not be saved. The next {@link #start} uses it up:
+     * RESUMING, then RUNNING. False: not running.
+     */
+    static native boolean suspend();
+
+    /** 0 started as usual, 1 went on where it was suspended, 2 could not and was started as usual, 3 neither. */
+    static native int resumed();
 
     /** Why the Mac stopped, in a few words ("" while it runs). */
     static native String stopReason();

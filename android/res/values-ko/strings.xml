@@ -285,4 +285,18 @@
     <string name="hud_temp_item">온도</string>
     <string name="hud_graph_item">그래프</string>
     <string name="settings_section_about">정보</string>
+    <string name="menu_suspend">일시 중단</string>
+    <string name="menu_suspend_note">현재 상태를 저장하고 닫습니다. 다음에는 여기서 바로 재개합니다.</string>
+    <string name="boot_suspending">%1$s 일시 중단 중… %2$d초</string>
+    <string name="boot_resuming">%1$s 재개 중…</string>
+    <string name="suspend_failed">일시 중단할 수 없습니다. Mac이 계속 실행 중입니다.</string>
+    <string name="suspend_no_space">저장 공간이 부족하여 일시 중단할 수 없습니다. %1$s의 여유 공간이 필요합니다.</string>
+    <string name="resume_refused">재개할 수 없어 Mac을 정상적으로 시작했습니다.</string>
+    <string name="home_suspended_badge">일시 중단됨</string>
+    <string name="home_resume">재개</string>
+    <string name="home_suspended_updated">이 Mac을 일시 중단한 후 Hamachi가 업데이트되었습니다. 재개하지 못하면 정상적으로 시작되며 저장되지 않은 데이터가 유실됩니다.</string>
+    <string name="settings_discard_suspended">일시 중단 상태 삭제</string>
+    <string name="dialog_discard_suspended_title">일시 중단 상태를 삭제하시겠습니까?</string>
+    <string name="dialog_discard_suspended_message">다음에는 Mac이 정상적으로 시작됩니다. macOS의 저장되지 않은 데이터가 유실됩니다.</string>
+    <string name="dialog_discard">삭제</string>
 </resources>
