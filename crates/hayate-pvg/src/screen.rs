@@ -370,6 +370,31 @@ impl Screen {
         }
     }
 
+    /// The pointer's picture and whether it shows, for a saved state (`state.rs`), behind their length.
+    pub fn save_cursor(&self, out: &mut Vec<u8>) {
+        let mut v = vec![self.cursor_shown as u8];
+        if let Some(c) = &self.cursor {
+            for x in [c.width, c.height, c.stride, c.hot.0 as u32, c.hot.1 as u32] {
+                v.extend_from_slice(&x.to_le_bytes());
+            }
+            v.extend_from_slice(&c.bits);
+        }
+        out.extend_from_slice(&(v.len() as u64).to_le_bytes());
+        out.extend_from_slice(&v);
+    }
+
+    pub fn load_cursor(&mut self, b: &[u8]) {
+        self.cursor_shown = b.first().is_some_and(|&s| s != 0);
+        if b.len() > 21 {
+            let at = |i: usize| u32::from_le_bytes(b[1 + i * 4..5 + i * 4].try_into().unwrap());
+            let (width, height, stride, bits) = (at(0), at(1), at(2), b[21..].to_vec());
+            if stride as usize >= width as usize * 4 && bits.len() >= stride as usize * height as usize {
+                let print = crate::objects::fingerprint(&bits);
+                self.cursor = Some(Arc::new(Cursor { bits, width, height, stride, hot: (at(3) as i32, at(4) as i32), print }));
+            }
+        }
+    }
+
     /// Op 5: `{.., shown}`.
     pub fn cursor_show(&mut self, shown: bool, lite: &Lite) {
         if shown != self.cursor_shown {

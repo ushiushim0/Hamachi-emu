@@ -23,6 +23,7 @@ pub mod passdump;
 pub mod pipeline;
 pub mod replay;
 pub mod screen;
+mod state;
 pub mod swapchain;
 
 use lite::{HvPvgLite, Lite};
@@ -54,6 +55,10 @@ enum Job {
     Show,
     /// The GPU finished a command buffer the waiter thread was given: what is done goes back.
     GpuDone,
+    /// The machine is paused to be saved (`state.rs`): done with everything, then said so.
+    Quiesce(Sender<()>),
+    Save(Sender<Vec<u8>>),
+    Load(Vec<u8>, Sender<()>),
     /// The replayer is going: the loop ends (the waiter thread holds a sender too).
     Quit,
 }
@@ -122,6 +127,17 @@ impl Worker {
                 Job::Unmap(mapping) => self.replay.objects.unmap_surface(mapping),
                 Job::GpuDone => self.give_back(0),
                 Job::Quit => break,
+                Job::Quiesce(done) => {
+                    self.quiesce();
+                    let _ = done.send(());
+                }
+                Job::Save(to) => {
+                    let _ = to.send(self.save());
+                }
+                Job::Load(blob, done) => {
+                    self.load(&blob);
+                    let _ = done.send(());
+                }
                 Job::Show => {
                     self.redraw_queued.store(false, Ordering::Relaxed);
                     self.screen.show(&self.lite);
@@ -847,6 +863,65 @@ pub unsafe extern "C" fn hv_pvg_metal_submit(m: *mut Replayer, _lite: *mut HvPvg
     if let Some(r) = unsafe { m.as_ref() } {
         let _ = r.work.send(Job::Command { channel: ch, words });
     }
+}
+
+/// The machine is paused to be saved: waits until everything submitted is done and given back. Not to be
+/// called with a lock the command's end takes (pvg_lite's).
+///
+/// # Safety
+/// `m` is NULL or comes from `hv_pvg_metal_create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hv_pvg_metal_quiesce(m: *mut Replayer) {
+    if let Some(r) = unsafe { m.as_ref() } {
+        let (tx, rx) = channel();
+        if r.work.send(Job::Quiesce(tx)).is_ok() {
+            let _ = rx.recv();
+        }
+    }
+}
+
+/// What only the GPU holds, as a malloc'd block the caller frees; nonzero when it could not be had.
+///
+/// # Safety
+/// `m` is NULL or comes from `hv_pvg_metal_create`; `out` and `len` take the block.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hv_pvg_metal_save(m: *mut Replayer, out: *mut *mut u8, len: *mut usize) -> i32 {
+    unsafe {
+        *out = std::ptr::null_mut();
+        *len = 0;
+    }
+    let Some(r) = (unsafe { m.as_ref() }) else { return 0 };
+    let (tx, rx) = channel();
+    if r.work.send(Job::Save(tx)).is_err() {
+        return -1;
+    }
+    let Ok(blob) = rx.recv() else { return -1 };
+    let p = unsafe { libc::malloc(blob.len().max(1)) }.cast::<u8>();
+    if p.is_null() {
+        return -1;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(blob.as_ptr(), p, blob.len());
+        *out = p;
+        *len = blob.len();
+    }
+    0
+}
+
+/// The other way round, once the guest's memory and pvg_lite's state are back. Never fails the resume: what
+/// is missing is drawn again.
+///
+/// # Safety
+/// `m` is NULL or comes from `hv_pvg_metal_create`; `blob` holds `len` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hv_pvg_metal_load(m: *mut Replayer, blob: *const u8, len: usize) -> i32 {
+    if let Some(r) = unsafe { m.as_ref() }.filter(|_| !blob.is_null() && len > 0) {
+        let (tx, rx) = channel();
+        if r.work.send(Job::Load(unsafe { std::slice::from_raw_parts(blob, len) }.to_vec(), tx)).is_ok() {
+            let _ = rx.recv();
+        }
+    }
+    0
 }
 
 #[unsafe(no_mangle)]

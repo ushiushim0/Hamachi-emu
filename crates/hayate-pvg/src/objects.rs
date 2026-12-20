@@ -112,6 +112,8 @@ pub struct Object {
     pub kernel_writes: std::sync::Arc<[u32]>,
     /// The same of its texture indices.
     pub kernel_texture_writes: std::sync::Arc<[u32]>,
+    /// A function's library as the guest gave it (kept for `graveyard`: the guest's pages may be gone by then).
+    library: Option<std::sync::Arc<[u8]>>,
 }
 
 impl Object {
@@ -149,6 +151,7 @@ impl Object {
             simple_texture: false,
             kernel_writes: Vec::new().into(),
             kernel_texture_writes: Vec::new().into(),
+            library: None,
         }
     }
 
@@ -857,6 +860,37 @@ pub struct Stats {
     pub revived: u64,
 }
 
+/// A function released under its ref: the library it came as, and the function once one is asked for (a
+/// resumed Mac has the bytes alone).
+struct Grave {
+    library: std::sync::Arc<[u8]>,
+    made: Option<Function>,
+}
+
+fn function_from(device: &Device, bytes: &[u8]) -> Result<(String, Function), String> {
+    let library = device.new_library_with_data(bytes).map_err(|e| format!("library: {e}"))?;
+    let name = library.function_names().into_iter().next().ok_or("library has no function")?;
+    let f = library.new_function_with_name(&name).map_err(|e| format!("function {name}: {e}"))?;
+    Ok((name, f))
+}
+
+/// `bytes` into a mapping's guest pages from `at` on.
+pub fn copy_to_guest(m: &Mapping, at: usize, bytes: &[u8]) {
+    if !m.gathered() {
+        let n = bytes.len().min(m.len.saturating_sub(at));
+        return unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), m.as_mut_ptr().add(at), n) };
+    }
+    let mut done = 0;
+    while done < bytes.len() {
+        let (page, inside) = ((at + done) / PAGE, (at + done) % PAGE);
+        let n = (PAGE - inside).min(bytes.len() - done);
+        if let Some(Some(to)) = m.pages.get(page) {
+            unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr().add(done), to.add(inside), n) };
+        }
+        done += n;
+    }
+}
+
 pub struct Objects {
     /// Debugging (`pvg-nearest`): a pixel-coordinate sampler that filters linearly, by `(task, ref)`,
     /// made again with nearest filtering.
@@ -871,7 +905,9 @@ pub struct Objects {
     /// Functions released (or replaced) under a ref, newest last, a few each: macOS 27 releases a
     /// pipeline's functions once it is made and makes others under the same refs, while the
     /// replay makes the pipeline only at its first use, so its refs may name other functions by then.
-    graveyard: HashMap<(u32, u32), Vec<Function>>,
+    graveyard: HashMap<(u32, u32), Vec<Grave>>,
+    /// The libraries of `Object::library`, by fingerprint: the guest makes the same one under many refs.
+    libraries: HashMap<u64, std::sync::Weak<[u8]>>,
     /// The images of a heap's textures, by (task, heap ref), oldest first: (offset, description,
     /// size, image). A texture the guest makes again at an offset and of a description an earlier
     /// one had is that image again, as a Metal heap texture is those bytes again: CoreImage makes its
@@ -1268,7 +1304,7 @@ impl Objects {
     }
 
     pub fn new(lite: Lite, device: Device) -> Objects {
-        Objects { pixel_nearest: HashMap::new(), lite, device, tasks: HashMap::new(), surfaces: HashMap::new(), complaints: BTreeSet::new(), stats: Stats::default(), scratch_pages: Vec::new(), graveyard: HashMap::new(), heap_images: HashMap::new() }
+        Objects { pixel_nearest: HashMap::new(), lite, device, tasks: HashMap::new(), surfaces: HashMap::new(), complaints: BTreeSet::new(), stats: Stats::default(), scratch_pages: Vec::new(), graveyard: HashMap::new(), libraries: HashMap::new(), heap_images: HashMap::new() }
     }
 
     pub fn device(&self) -> &Device {
@@ -1413,14 +1449,92 @@ impl Objects {
     }
 
     fn bury(&mut self, task: u32, r#ref: u32, o: &Object) {
-        if let Made::Function(f) = &o.made {
+        if let (Made::Function(f), Some(library)) = (&o.made, &o.library) {
             let list = self.graveyard.entry((task, r#ref)).or_default();
-            list.push(f.clone());
+            list.push(Grave { library: library.clone(), made: Some(f.clone()) });
             if list.len() > 4 {
                 list.remove(0);
             }
         }
     }
+    /// `bytes`, shared with the other functions that came as the same.
+    fn shared_library(&mut self, bytes: Vec<u8>) -> std::sync::Arc<[u8]> {
+        let key = fingerprint(&bytes);
+        if let Some(old) = self.libraries.get(&key).and_then(|w| w.upgrade()).filter(|o| o[..] == bytes[..]) {
+            return old;
+        }
+        if self.libraries.len() >= 8192 {
+            self.libraries.retain(|_, w| w.strong_count() > 0);
+        }
+        let new: std::sync::Arc<[u8]> = bytes.into();
+        self.libraries.insert(key, std::sync::Arc::downgrade(&new));
+        new
+    }
+
+    /// The released functions to save: (task, ref, library), in each ref's order.
+    pub fn graves(&self) -> Vec<(u32, u32, std::sync::Arc<[u8]>)> {
+        self.graveyard.iter().flat_map(|(&(t, r), l)| l.iter().map(move |g| (t, r, g.library.clone()))).collect()
+    }
+
+    pub fn add_grave(&mut self, task: u32, r#ref: u32, bytes: &[u8]) {
+        let library = self.shared_library(bytes.to_vec());
+        self.graveyard.entry((task, r#ref)).or_default().push(Grave { library, made: None });
+    }
+
+    /// The objects whose bytes only the GPU holds, to save: (task, ref, newer than the guest's copy, what it is,
+    /// a heap's buffer over all of it). Objects the guest has replaced since are left out.
+    pub fn only_on_gpu(&self) -> Vec<(u32, u32, bool, Made, Option<Buffer>)> {
+        let mut v = Vec::new();
+        for (&task, objs) in &self.tasks {
+            let list = self.lite.task_objects(task);
+            if list == 0 {
+                continue;
+            }
+            for (&r, o) in objs {
+                let mut raw = [0u8; 12];
+                if !self.lite.task_read_into(task, list + r as u64 * 12, &mut raw) || [0, 4, 8].map(|i| u32_at(&raw, i)) != o.entry {
+                    continue;
+                }
+                let at = (o.entry[2] as u64) << 32 | o.entry[1] as u64;
+                let keep = match (&o.made, o.entry_type()) {
+                    (Made::Heap(_), _) => o.heap_whole.is_some(),
+                    // Its guest copy holds the same, unless the GPU drew on it or the guest took the pages back.
+                    (Made::Texture(_), OBJ_TEXTURE | OBJ_TEXTURE_MIPMAPPED) => {
+                        o.host_valid && (o.guest_stale || {
+                            let n = o.length.div_ceil(PAGE as u64) as usize;
+                            self.lite.task_pages(task, o.vpage as u64, n).contains(&0)
+                        })
+                    }
+                    // No guest memory: a texture of its own or of a heap (not a view, nor one over a buffer).
+                    (Made::Texture(_), _) if o.surface.is_none() => {
+                        self.lite.task_read(task, at, 4).is_some_and(|t| matches!(u32_at(&t, 0), 0x34 | 0x14 | 1 | 0x15 | 0x38))
+                    }
+                    _ => false,
+                };
+                if keep {
+                    v.push((task, r, o.guest_stale, o.made.clone(), o.heap_whole.clone().filter(|_| matches!(o.made, Made::Heap(_)))));
+                }
+            }
+        }
+        v
+    }
+
+    /// The surface a resumed Mac had on the screen, made again from its guest pages.
+    pub fn show_surface(&mut self, mapping: u64) -> bool {
+        if !self.surfaces.contains_key(&mapping) {
+            match self.make_surface(mapping) {
+                Ok(s) => {
+                    self.surfaces.insert(mapping, s);
+                }
+                Err(e) => {
+                    self.complain(format!("state: {e}"));
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     /// HV_PVG_TRACE: the objects (task, ref, type) and surfaces whose pages include any of `pages`'.
     pub fn sharers(&self, pages: &[u32]) -> Vec<String> {
         let ptr = |p: u32| if p == 0 { 0 } else { self.lite.page(p).map_or(0, |x| x as usize) };
@@ -1865,10 +1979,10 @@ impl Objects {
             return Err(format!("function library of {len} bytes"));
         }
         let bytes = self.lite.task_read(task, off, len).ok_or("function library unreadable")?;
-        let library = self.device.new_library_with_data(&bytes).map_err(|e| format!("library: {e}"))?;
-        let name = library.function_names().into_iter().next().ok_or("library has no function")?;
+        let (name, f) = function_from(&self.device, &bytes)?;
         dump_function(&name, &bytes);
-        o.made = Made::Function(library.new_function_with_name(&name).map_err(|e| format!("function {name}: {e}"))?);
+        o.library = Some(self.shared_library(bytes));
+        o.made = Made::Function(f);
         self.stats.functions += 1;
         Ok(())
     }
@@ -2053,8 +2167,14 @@ impl Objects {
                 let candidates = |me: &mut Self, f: Option<u32>| -> Vec<Option<Function>> {
                     let Some(f) = f else { return vec![None] };
                     let mut v: Vec<Option<Function>> = me.function_of(task, Some(f)).ok().map(Some).into_iter().collect();
-                    if let Some(old) = me.graveyard.get(&(task, f)) {
-                        v.extend(old.iter().rev().cloned().map(Some));
+                    let device = me.device.clone();
+                    if let Some(old) = me.graveyard.get_mut(&(task, f)) {
+                        v.extend(old.iter_mut().rev().filter_map(|g| {
+                            if g.made.is_none() {
+                                g.made = function_from(&device, &g.library).ok().map(|f| f.1);
+                            }
+                            g.made.clone().map(Some)
+                        }));
                     }
                     v
                 };
