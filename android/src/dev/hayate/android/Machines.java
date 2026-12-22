@@ -159,13 +159,15 @@ final class Machines {
 
     /** Drops a suspended state: the next start is a usual one. */
     static void discardSuspended(File dir) {
-        for (String f : new String[] {STATE, STATE + ".root", STATE + ".aux", STATE_INFO}) new File(dir, f).delete();
+        for (String f : new String[] {STATE, STATE + ".root", STATE + ".aux", STATE + ".code", STATE_INFO}) new File(dir, f).delete();
     }
 
     private Machines() {}
 
+    /** Read again from the file each time: the Macs' process (":vm") and the app's both write it, and a stale copy would undo the other's changes. */
+    @SuppressWarnings("deprecation")
     private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("machines", Context.MODE_PRIVATE);
+        return c.getSharedPreferences("machines", Context.MODE_MULTI_PROCESS);
     }
 
     /** The least memory a Mac gets: macOS 27 is unusable with less. */
@@ -351,7 +353,7 @@ final class Machines {
             .putString(k + "gpuDriverId", m.gpuDriverId != null ? m.gpuDriverId : "")
             .putInt(k + "touch", m.touch)
             .putInt(k + "cursorScale", m.cursorScale)
-            .apply();
+            .commit(); // on the disk now: the other process reads it from there
     }
 
     /** Every Mac in files/machines. */
@@ -387,7 +389,7 @@ final class Machines {
         String k = dir.getAbsolutePath() + "/";
         SharedPreferences.Editor e = prefs(c).edit();
         for (String key : prefs(c).getAll().keySet()) if (key.startsWith(k)) e.remove(key);
-        e.apply();
+        e.commit();
     }
 
     /** Names the folder of the Mac being installed, while NewMacActivity installs one. */

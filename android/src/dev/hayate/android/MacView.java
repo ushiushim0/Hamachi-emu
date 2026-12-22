@@ -185,6 +185,8 @@ final class MacView extends SurfaceView {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (!Native.running()) return true;
+        // Every movement as it comes, not once a screen refresh: Android otherwise keeps them for up to a frame.
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) requestUnbufferedDispatch(e);
         if (e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             capture();
             mouseButtons(e.getButtonState());

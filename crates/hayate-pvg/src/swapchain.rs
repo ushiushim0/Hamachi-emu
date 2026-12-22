@@ -833,8 +833,9 @@ impl SwapchainPresenter {
             self.cursor_print = c.print;
             return Ok(());
         }
+        // The frame before may still be read from this buffer by the GPU: a pointer that changes its shape tore.
+        self.wait_all_slots();
         if need_bytes > self.cursor_buf.cap {
-            self.wait_all_slots();
             let handles = unsafe { self.device.raw() };
             let next = unsafe { HostBuf::new(&handles, vk::BufferUsageFlags::STORAGE_BUFFER, need_bytes) }?;
             unsafe { self.cursor_buf.destroy(handles.device) };

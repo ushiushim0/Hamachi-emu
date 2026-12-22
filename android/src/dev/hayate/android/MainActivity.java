@@ -70,7 +70,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private long startedAt;
     private boolean ended, shuttingDown, showLog;
     /** The Mac's screen in millimetres as started or resized last, its cores and memory: a suspended Mac needs the same again. */
-    private int macWMm, macHMm, macCpus, macRamMb;
+    /* What this process's Mac runs with (one Mac a process). Static: Android can make the activity again while the Mac runs
+       (another language, font size or a swipe from Recents), and Suspend writes these down for the resume. */
+    private static int macWMm, macHMm, macCpus, macRamMb;
+    private static File runDir;
     /** Over everything while the Mac is being suspended. */
     private LinearLayout suspendPanel;
     private TextView suspendTitle;
@@ -415,6 +418,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private File machineDir() {
+        if (runDir != null && Native.state() != Native.NOT_STARTED) return runDir; // a notification's intent names no Mac
         String extra = getIntent().getStringExtra("dir");
         if (extra != null) return new File(extra);
         java.util.List<Machines.Mac> all = Machines.all(this);
@@ -468,6 +472,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Files.write(new File(getFilesDir(), "screen").toPath(), (macW + "x" + macH).getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {
         }
+        runDir = mac.dir;
         MacService.start(this, mac.name);
         Native.setEnv("HAYATE_CPUS=" + macCpus);
         Native.setEnv("HV_CURSOR_SCALE=" + mac.cursorScale);
@@ -770,7 +775,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 else display.mode = Machines.TOUCH_DIRECT;
                 if (mac != null) {
                     mac.touch = display.mode;
-                    Machines.save(MainActivity.this, mac);
+                    Machines.Mac now = Machines.load(MainActivity.this, mac.dir); // the settings screen may have changed the rest since the start
+                    now.touch = display.mode;
+                    Machines.save(MainActivity.this, now);
                 }
                 android.widget.Toast.makeText(MainActivity.this,
                     Machines.touchLabelRes(display.mode),
