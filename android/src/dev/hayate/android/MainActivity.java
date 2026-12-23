@@ -709,6 +709,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         startActivity(new Intent(this, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         if (end) {
             finishAndRemoveTask();
+            stopService(new Intent(this, MacService.class)); /* else Android starts it again, in a process with no Mac */
             android.os.Process.killProcess(android.os.Process.myPid());
         }
     }
