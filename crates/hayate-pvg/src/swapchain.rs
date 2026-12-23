@@ -140,13 +140,16 @@ pub struct SwapchainPresenter {
     images: Vec<vk::Image>,
     views: Vec<vk::ImageView>,
     extent: vk::Extent2D,
+    /// The frame size the images were made for.
+    made_for: (u32, u32),
     format: vk::Format,
     direct_storage: bool,
     offscreen_img: vk::Image,
     offscreen_mem: vk::DeviceMemory,
     offscreen_view: vk::ImageView,
     need_recreate: bool,
-    logged_active: bool,
+    /// The size last said in the log.
+    logged_active: (u32, u32),
 }
 
 unsafe impl Send for SwapchainPresenter {}
@@ -443,13 +446,14 @@ impl SwapchainPresenter {
             images: Vec::new(),
             views: Vec::new(),
             extent: vk::Extent2D::default(),
+            made_for: (0, 0),
             format: vk::Format::UNDEFINED,
             direct_storage: false,
             offscreen_img: vk::Image::null(),
             offscreen_mem: vk::DeviceMemory::null(),
             offscreen_view: vk::ImageView::null(),
             need_recreate: false,
-            logged_active: false,
+            logged_active: (0, 0),
         })
     }
 
@@ -533,7 +537,9 @@ impl SwapchainPresenter {
             self.need_recreate = true;
         }
 
-        if self.swapchain != vk::SwapchainKHR::null() && !self.need_recreate {
+        // The Mac's screen can change its size while the window stays (a fold, "Fit screen"): images of the old
+        // size would show every later frame scaled, by whole pixels, through them.
+        if self.swapchain != vk::SwapchainKHR::null() && !self.need_recreate && self.made_for == (src_w, src_h) {
             return Ok(());
         }
 
@@ -568,19 +574,17 @@ impl SwapchainPresenter {
             .or_else(|| formats.first().copied())
             .ok_or_else(|| "no surface formats reported".to_string())?;
 
-        let extent = if caps.current_extent.width != u32::MAX && caps.current_extent.width > 0 {
-            caps.current_extent
-        } else {
-            vk::Extent2D {
-                width: src_w.clamp(
-                    caps.min_image_extent.width.max(1),
-                    caps.max_image_extent.width.max(1),
-                ),
-                height: src_h.clamp(
-                    caps.min_image_extent.height.max(1),
-                    caps.max_image_extent.height.max(1),
-                ),
-            }
+        // The frame's own size, which Android's swapchains take whatever the window's is now; the display's
+        // hardware then scales it, smoothly.
+        let extent = vk::Extent2D {
+            width: src_w.clamp(
+                caps.min_image_extent.width.max(1),
+                caps.max_image_extent.width.max(1),
+            ),
+            height: src_h.clamp(
+                caps.min_image_extent.height.max(1),
+                caps.max_image_extent.height.max(1),
+            ),
         };
         if extent.width == 0 || extent.height == 0 {
             return Err("zero-sized surface extent".into());
@@ -808,11 +812,12 @@ impl SwapchainPresenter {
         self.images = images;
         self.views = views;
         self.extent = extent;
+        self.made_for = (src_w, src_h);
         self.format = chosen_fmt.format;
         self.direct_storage = supports_storage;
         self.need_recreate = false;
-        if !self.logged_active {
-            self.logged_active = true;
+        if self.logged_active != (extent.width, extent.height) {
+            self.logged_active = (extent.width, extent.height);
             eprintln!(
                 "hengevm: pvg-vk: swapchain active ({}x{}, fmt {}, direct_storage={}, mode={})",
                 extent.width, extent.height, chosen_fmt.format.as_raw(), supports_storage, present_mode.as_raw()
