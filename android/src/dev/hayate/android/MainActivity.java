@@ -44,11 +44,17 @@ import java.util.Collections;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final int REQ_AUDIO = 3001;
     private static final long RESIZE_DEBOUNCE_MS = 350;
+    /** macOS's menu bar, and its Dock at the usual size with its margin, in points. */
+    private static final int MENU_BAR = 32, DOCK = 88;
 
     private int macW = 1920, macH = 1080;
     private int lastWinW = 0, lastWinH = 0;
     /** The soft keyboard's height now, and the height the display was fitted above (0: the whole window). */
     private int imeBottom, fittedAboveIme;
+    /** The cutout's edges, the performance overlay's corner (AppSettings.HUD_*), whether the Mac has wanted the microphone. */
+    private Insets cutout = Insets.NONE;
+    private int hudPlace;
+    private boolean micSeen;
     private final java.util.List<View> floating = new java.util.ArrayList<>();
 
     private FrameLayout root;
@@ -100,6 +106,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 super.onLayout(changed, l, t, r, b);
                 int w = r - l, h = b - t;
                 fit(w, h);
+                placeHud();
                 maybeScheduleResize(w, h);
             }
         };
@@ -171,7 +178,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         hud.setVisibility(View.GONE);
         FrameLayout.LayoutParams hudLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-        hudLp.setMargins(Ui.dp(this, 8), Ui.dp(this, 8), 0, 0);
         root.addView(hud, hudLp);
 
         controlDock = buildControlDock();
@@ -201,12 +207,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 root.post(this::panAboveKeyboard);
             }
             Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
-            FrameLayout.LayoutParams hp = (FrameLayout.LayoutParams) hud.getLayoutParams();
-            if (hp.leftMargin != Ui.dp(this, 8) + cut.left || hp.topMargin != Ui.dp(this, 8) + cut.top) {
-                hp.leftMargin = Ui.dp(this, 8) + cut.left;
-                hp.topMargin = Ui.dp(this, 8) + cut.top;
-                hud.setLayoutParams(hp);
-            }
+            cutout = cut;
+            placeHud();
             FrameLayout.LayoutParams dp = (FrameLayout.LayoutParams) controlDock.getLayoutParams();
             int rightMargin = Ui.dp(this, 14) + cut.right;
             int bottomMargin = Ui.dp(this, 14) + cut.bottom;
@@ -220,7 +222,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setContentView(root);
         display.requestFocus();
         hideBars();
-        requestMicPermissionIfNeeded();
         start();
     }
 
@@ -283,6 +284,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return btn;
     }
 
+    /** Once something on the Mac starts to record (not before: most never do). */
     private void requestMicPermissionIfNeeded() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             android.content.SharedPreferences p = getSharedPreferences("session", MODE_PRIVATE);
@@ -291,6 +293,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
             }
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == REQ_AUDIO && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) Native.micAllowed();
     }
 
     /** Schedules a debounced guest display resize when the host window dimensions change (ignoring IME). */
@@ -529,6 +537,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 if (suspendingSince != 0) suspendFailed();
                 if (!resumeSeen) afterResume();
                 gpuFrames = Native.gpuFrames();
+                if (!micSeen && Native.micWanted()) {
+                    micSeen = true;
+                    requestMicPermissionIfNeeded();
+                }
                 // One that goes on shows its last picture at once; macOS may draw nothing new for a while.
                 if (gpuFrames > 0 || Native.resumed() == 1) {
                     if (bootImage.getVisibility() != View.GONE) {
@@ -860,6 +872,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (in.hasExtra("button")) Native.mouseButton(0, in.getBooleanExtra("button", false));
             if (in.hasExtra("wheel")) Native.wheel(in.getIntExtra("wheel", 0), 0);
             if (in.getBooleanExtra("menu", false)) menu();
+            if (in.getBooleanExtra("settings", false)) startActivity(new Intent(this, SettingsActivity.class));
             if (in.getBooleanExtra("suspend", false)) suspend();
             if (in.hasExtra("ime")) {
                 if (in.getBooleanExtra("ime", true) != display.keyboardShown()) display.toggleKeyboard();
@@ -910,13 +923,37 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ignored) {
         }
-        hud.configure(AppSettings.hud(this), AppSettings.hudItems(this), version);
+        hud.configure(AppSettings.hud(this), AppSettings.hudItems(this), AppSettings.hudOpacity(this), version);
+        hudPlace = AppSettings.hudPlace(this);
+        placeHud();
+    }
+
+    /** The overlay in its corner of the Mac's screen: below the menu bar, or above the Dock (and the control dock). */
+    private void placeHud() {
+        if (hud == null || controlDock == null || root.getHeight() == 0) return;
+        boolean bottom = hudPlace == AppSettings.HUD_BOTTOM_LEFT || hudPlace == AppSettings.HUD_BOTTOM_RIGHT;
+        boolean right = hudPlace == AppSettings.HUD_TOP_RIGHT || hudPlace == AppSettings.HUD_BOTTOM_RIGHT;
+        FrameLayout.LayoutParams on = (FrameLayout.LayoutParams) display.getLayoutParams(), p = (FrameLayout.LayoutParams) hud.getLayoutParams();
+        int gap = Ui.dp(this, 8), side = Math.max(0, (root.getWidth() - on.width) / 2);
+        int over = on.gravity == Gravity.CENTER ? Math.max(0, (root.getHeight() - on.height) / 2) : 0;
+        int under = Math.max(0, root.getHeight() - over - on.height);
+        float point = (float) on.height / macH * (macWMm > 0 ? 2 : 1); // of macOS: two pixels on a sharp (HiDPI) screen
+        int left = Math.max(side, cutout.left) + gap, end = Math.max(side, cutout.right) + gap;
+        int top = Math.max(over + Math.round(MENU_BAR * point), cutout.top) + gap;
+        int low = Math.max(under + Math.round(DOCK * point), cutout.bottom) + gap;
+        if (right) low = Math.max(low, controlDock.getHeight() + Ui.dp(this, 14) + cutout.bottom + gap);
+        int gravity = (bottom ? Gravity.BOTTOM : Gravity.TOP) | (right ? Gravity.RIGHT : Gravity.LEFT);
+        int[] m = {right ? 0 : left, bottom ? 0 : top, right ? end : 0, bottom ? low : 0};
+        if (p.gravity == gravity && p.leftMargin == m[0] && p.topMargin == m[1] && p.rightMargin == m[2] && p.bottomMargin == m[3]) return;
+        p.gravity = gravity;
+        p.setMargins(m[0], m[1], m[2], m[3]);
+        root.post(() -> hud.setLayoutParams(p));
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        hud.configure(false, 0, null);
+        hud.configure(false, 0, 0, null);
     }
 
     @Override

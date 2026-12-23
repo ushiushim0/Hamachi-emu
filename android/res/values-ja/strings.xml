@@ -275,8 +275,14 @@
     <string name="settings_storage_memory_note">Mac のメモリをスマートフォンのストレージ上のファイルに置きます。メモリが足りないときに Android に終了させられにくくなりますが、動作は遅くなり、ストレージへの書き込みが増えます。次回の起動から有効です。</string>
     <string name="settings_title">設定</string>
     <string name="settings_section_hud">パフォーマンス表示</string>
-    <string name="settings_hud">画面左上に表示</string>
+    <string name="settings_hud">オーバーレイを表示</string>
     <string name="settings_hud_note">Mac の画面の上に重ねて表示します。</string>
+    <string name="settings_hud_place">表示位置</string>
+    <string name="hud_top_left">左上</string>
+    <string name="hud_top_right">右上</string>
+    <string name="hud_bottom_left">左下</string>
+    <string name="hud_bottom_right">右下</string>
+    <string name="settings_hud_opacity">背景の不透明度</string>
     <string name="hud_fps_item">フレームレート (FPS)</string>
     <string name="hud_fps_note">直近 1 秒に macOS が描いたフレーム数です。画面が止まっていると 0 になります。</string>
     <string name="hud_cpu_item">CPU 使用率</string>

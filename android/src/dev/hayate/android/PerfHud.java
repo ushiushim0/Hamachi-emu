@@ -23,8 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * The performance overlay (Settings > Performance overlay), drawn over the Mac's screen in its top
- * left corner: frames macOS drew a second, this process's CPU and memory, the GPU's load where the
+ * The performance overlay (Settings > Performance overlay), drawn over a corner of the Mac's screen
+ * (MainActivity.placeHud): frames macOS drew a second, this process's CPU and memory, the GPU's load where the
  * phone lets apps read it, the temperature, with graphs of the last minute.
  *
  * <p>Frames: macOS sends a frame only when something on its screen changed (as on a Mac, and as
@@ -66,7 +66,6 @@ final class PerfHud extends View {
         } catch (Exception ignored) {
         }
         clk = t > 0 ? t : 100;
-        bg.setColor(0xb0101014);
         Typeface mono = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL);
         Typeface monoBold = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
         label.setTypeface(mono);
@@ -82,9 +81,17 @@ final class PerfHud extends View {
         setWillNotDraw(false);
     }
 
-    /** What it shows (AppSettings.HUD_*) and the app's version; the overlay starts or stops sampling. */
-    void configure(boolean on, int items, String version) {
+    /**
+     * What it shows (AppSettings.HUD_*), how solid its background is (0 to 100 %) and the app's version;
+     * the overlay starts or stops sampling.
+     */
+    void configure(boolean on, int items, int opacity, String version) {
         this.items = items;
+        bg.setColor(Math.round(opacity * 2.55f) << 24 | 0x101014);
+        // On a faint background, a shadow keeps the text readable over a light page.
+        float blur = opacity < 60 ? 2.5f * d : 0;
+        for (Paint p : new Paint[] {label, value}) p.setShadowLayer(blur, 0, 0, 0xff000000);
+        label.setColor(opacity < 60 ? 0xffd5d9e0 : 0xffa8adb8);
         this.version = version != null ? version : "";
         setVisibility(on ? VISIBLE : GONE);
         if (on && !running) {

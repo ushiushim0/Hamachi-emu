@@ -57,6 +57,11 @@ final class Native {
     /** Forwards Android ComponentCallbacks2 memory trim level to the guest virtio-balloon controller. */
     static native void trimMemory(int level);
 
+    /** Whether something on the Mac has started to record; and that the app may use the microphone now. */
+    static native boolean micWanted();
+
+    static native void micAllowed();
+
     /** The Mac's power button, pressed briefly: macOS asks whether to shut down, restart or sleep. */
     static native void powerButton();
 
