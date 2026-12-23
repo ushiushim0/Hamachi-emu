@@ -456,6 +456,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             macCpus = was.cpus;
             ram = was.ramMb;
         }
+        if (in.hasExtra("width")) // tests: a state kept elsewhere, of this size
+            screen = new int[] {in.getIntExtra("width", 0), in.getIntExtra("height", 0), 0, 0};
         macRamMb = ram;
         macW = screen[0];
         macH = screen[1];
