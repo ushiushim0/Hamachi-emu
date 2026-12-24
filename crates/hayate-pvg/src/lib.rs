@@ -27,7 +27,7 @@ mod state;
 pub mod swapchain;
 
 use lite::{HvPvgLite, Lite};
-use metal2vulkan::device::RasterOrderGroupPolicy;
+use metal2vulkan::device::{FramebufferFetchPolicy, RasterOrderGroupPolicy, VkFeature};
 use metal2vulkan_runtime::{BlitCommandEncoder, Device, DeviceOptions, ShaderCacheOptions};
 use objects::Objects;
 use replay::Replay;
@@ -736,6 +736,25 @@ pub extern "C" fn hv_pvg_metal_create(lite: *mut HvPvgLite) -> *mut Replayer {
     // written in a raster order group, which backdrop blurs and vibrancy then sample) compile unordered
     // rather than not at all. The draws that use them rarely overlap within a pixel.
     options.policy.raster_order_groups = RasterOrderGroupPolicy::Unordered;
+    // Drivers with neither rasterization-order access nor the interlock (Xclipse, PowerVR, some Adreno ones):
+    // CoreAnimation's blends that read the color attachment are ordered by barriers between draws,
+    // where they would not compile at all. HV_PVG_FETCH_REFUSE: as before.
+    if !env_on!("HV_PVG_FETCH_REFUSE") {
+        options.policy.framebuffer_fetch = FramebufferFetchPolicy::BetweenDraws;
+    }
+    // HV_PVG_WITHHOLD=<feature>,...: this GPU as one without them, to see on one phone what another
+    // draws (names of metal2vulkan's VkFeature).
+    if let Ok(names) = std::env::var("HV_PVG_WITHHOLD") {
+        for name in names.split(',').filter(|n| !n.is_empty()) {
+            match VkFeature::ALL.iter().find(|f| format!("{f:?}") == name) {
+                Some(f) => {
+                    options.withheld_features.insert(*f);
+                }
+                None => log(&format!("HV_PVG_WITHHOLD: no feature {name}")),
+            }
+        }
+        log(&format!("without {:?}", options.withheld_features));
+    }
     // How long a draw waits for its pipeline before it runs nothing (4.5 s by default). The phone's
     // driver compiles slowly while the guest's CPUs hold the cores, and CoreAnimation keeps what a
     // dropped draw left out (a layer drawn once). HV_PVG_PIPELINE_WAIT_MS sets it.
