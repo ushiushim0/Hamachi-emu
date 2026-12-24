@@ -10,13 +10,13 @@ The app is in English, Japanese, Korean and Simplified Chinese.
 
 <!-- screenshots -->
 
-> Hamachi is new and still rough in places. If something breaks, please [open an issue](../../issues) and attach the install log (the app has a button for it).
+> If something breaks, please [open an issue](../../issues) and attach the install log (the app has a button for it).
 
 ## What runs
 
 The guest is an ordinary `VirtualMac2,1`, the same virtual Mac that Apple's own Virtualization framework creates, so macOS runs unmodified.
 
-- **Safari and the web.** Browsing works, and YouTube plays at about 30–55 fps.
+- **Safari and the web.** Browsing works, and YouTube plays 60 fps videos at 57–59 fps on the Galaxy Z Fold7 once the page has finished loading. The phone's own video decoder does the work (H.264, HEVC, VP9 and AV1, as far as the phone has them).
 - **Built-in apps.** Finder, Maps, Notes, Preview, Terminal, TextEdit and the other apps that come with macOS.
 - **macOS 26 and 27, Liquid Glass included.** The Mac's Metal drawing is translated to Vulkan and runs on the phone's GPU.
 
@@ -62,11 +62,14 @@ Once the Mac is installed, the restore image (12–25 GB) is deleted unless you 
 - A key bar gives you `⌘` `⌥` `⌃` `⇧`, `Esc`, `Tab`, the arrow keys and common shortcuts.
 - Bluetooth or USB keyboards and mice work too.
 - The `⋯` button at the bottom right holds the session controls and settings. **Fit screen** there moves the Mac above the on-screen keyboard.
+- **Suspend**, in the same menu, saves the running Mac and closes it. Next time it goes on where you left off, open apps included, in a few seconds.
 - The screen is 1920 × 1080 (16:9) on every device by default. You can change it in each Mac's settings.
-- **Settings** on the home screen has a performance overlay: frame rate, CPU, memory, GPU and temperature over the Mac's screen.
+- **Settings** on the home screen has a performance overlay: frame rate, CPU, memory, GPU and temperature over the Mac's screen, in the corner and with the opacity you choose.
 
 ## Good to know
 
+- **Suspend instead of shutting down.** After every start macOS works through its background jobs; on the Galaxy Z Fold7 that keeps the Mac's cores busy for about four minutes. A suspended Mac skips this. It needs about 5 GB of free storage for a Mac with 4 GB of memory.
+- **Shut the Mac down before you update Hamachi.** A suspended Mac can only go on in the version that suspended it. After an update it starts normally, and unsaved work is lost.
 - **First runs are slow.** Hamachi translates the Mac's code the first time it runs, so a new app or a page you haven't opened before takes a while. It gets faster after that. The first few minutes after macOS setup are slow for the same reason.
 - **Turn off Siri.** Siri and Apple Intelligence keep a CPU core or more busy in the background. Switch them off during setup or later in System Settings.
 - **Heat.** Phones slow down a lot when they get hot, and charging under this load (fast charging above all) can cut the CPU speed sharply.
@@ -118,13 +121,13 @@ Hamachi is built on these open-source projects (details in [THIRD_PARTY_NOTICES.
 
 アプリは日本語・英語・韓国語・簡体字中国語に対応しています。
 
-> 公開して間もないため、まだ荒削りなところがあります。うまくいかないときは [Issue](../../issues) を立てて、インストールログを添えてください（アプリに共有ボタンがあります）。
+> うまくいかないときは [Issue](../../issues) を立てて、インストールログを添えてください（アプリに共有ボタンがあります）。
 
 ### 動くもの
 
 中で動くのは、Apple 純正の仮想化機能が作るものと同じ仮想 Mac（`VirtualMac2,1`）です。macOS には手を加えていません。
 
-- **Safari と Web**: ふつうに閲覧でき、YouTube はおよそ 30〜55 fps で再生できます。
+- **Safari と Web**: ふつうに閲覧でき、YouTube の 60 fps の動画は、Galaxy Z Fold7 ではページの読み込みが落ち着けば 57〜59 fps で再生できます。再生には端末の動画デコーダーを使います（H.264、HEVC、VP9、AV1 のうち、端末が対応しているもの）。
 - **標準アプリ**: Finder、マップ、メモ、プレビュー、ターミナル、テキストエディットなど、macOS に最初から入っているアプリが使えます。
 - **macOS 26・27 と Liquid Glass**: Mac の Metal の描画を Vulkan に変換し、スマホの GPU で描きます。
 
@@ -170,11 +173,14 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 - キーバーには `⌘` `⌥` `⌃` `⇧`、`Esc`、`Tab`、矢印キー、よく使うショートカットがあります。
 - Bluetooth や USB のキーボード・マウスも使えます。
 - 右下の `⋯` ボタンから、セッションの操作と設定を開けます。そこの **画面を合わせる** で、Mac の画面を画面キーボードの上に収められます。
+- 同じメニューの **中断** を選ぶと、動いている Mac の状態を保存して終了します。次に開くと、アプリを開いたままの状態から数秒で再開します。
 - 画面は、どの端末でも既定で 1920 × 1080（16:9）です。Mac ごとの設定で変えられます。
-- ホーム画面の **設定** で、フレームレート、CPU、メモリ、GPU、温度を Mac の画面に重ねて表示できます。
+- ホーム画面の **設定** で、フレームレート、CPU、メモリ、GPU、温度を Mac の画面に重ねて表示できます。表示する隅と背景の不透明度も選べます。
 
 ### 知っておくとよいこと
 
+- **システム終了より中断がおすすめ**: macOS は起動するたびに裏でたまった処理を片づけます。Galaxy Z Fold7 では、CPU の高い負荷が約 4 分続きます。中断した Mac を再開すれば、この待ち時間がありません。メモリ 4 GB の Mac で約 5 GB の空き容量が必要です。
+- **Hamachi を更新する前にシステム終了を**: 中断した Mac を再開できるのは、中断したときと同じバージョンの Hamachi だけです。更新後は通常の起動になり、保存していない作業は失われます。
 - **初回は遅い**: Mac のコードは初めて動くときに変換するので、初めて開くアプリやページは時間がかかります。2 回目からは速くなります。macOS のセットアップ直後の数分が重いのも同じ理由です。
 - **Siri はオフに**: Siri と Apple Intelligence は裏で CPU コア 1 個分以上を使います。セットアップ中か、あとから「システム設定」でオフにしてください。
 - **発熱**: 端末は熱くなると大きく遅くなります。この負荷で充電すると（特に急速充電）、CPU の速度が大きく下がることがあります。
