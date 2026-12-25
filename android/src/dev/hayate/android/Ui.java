@@ -17,7 +17,6 @@ import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -470,12 +469,19 @@ final class Ui {
         thumbOff.setSize(dp(c, 20), dp(c, 20));
         int ins = dp(c, 3);
         StateListDrawable thumb = new StateListDrawable();
-        thumb.addState(new int[] {android.R.attr.state_checked}, new InsetDrawable(thumbOn, ins));
-        thumb.addState(new int[] {}, new InsetDrawable(thumbOff, ins));
+        thumb.addState(new int[] {android.R.attr.state_checked}, inset(thumbOn, ins));
+        thumb.addState(new int[] {}, inset(thumbOff, ins));
 
         s.setTrackDrawable(track);
         s.setThumbDrawable(thumb);
         s.setSwitchMinWidth(dp(c, 44));
+    }
+
+    /** With room around it. (A Switch shrinks its track to what an InsetDrawable holds, so the thumb would fill it.) */
+    private static Drawable inset(Drawable d, int by) {
+        LayerDrawable l = new LayerDrawable(new Drawable[] {d});
+        l.setLayerInset(0, by, by, by, by);
+        return l;
     }
 
     /** A flat toggle row (optional concise note). */

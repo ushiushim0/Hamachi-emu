@@ -43,7 +43,7 @@ public final class HomeActivity extends Activity {
             new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         about.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
-        ap.topMargin = Ui.dp(this, 8);
+        ap.topMargin = Ui.dp(this, 4); // beside the title, whose padding is 8 dp more above than below
         top.addView(about, ap);
         page.column.addView(top, at);
 
