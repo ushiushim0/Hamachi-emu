@@ -35,7 +35,7 @@ public final class AboutActivity extends Activity {
         name.setPadding(0, Ui.dp(this, 10), 0, 0);
         name.setGravity(Gravity.CENTER);
         head.addView(name);
-        TextView version = Ui.tnum(Ui.text(this, getString(R.string.about_version, versionName(), versionCode()), 14, Ui.DIM));
+        TextView version = Ui.tnum(Ui.text(this, getString(R.string.about_version, versionName()), 14, Ui.DIM));
         version.setGravity(Gravity.CENTER);
         head.addView(version);
         TextView tag = Ui.text(this, getString(R.string.about_tagline), 14, Ui.DIM);
@@ -140,10 +140,5 @@ public final class AboutActivity extends Activity {
     private String versionName() {
         PackageInfo p = info();
         return p != null && p.versionName != null ? p.versionName : "?";
-    }
-
-    private long versionCode() {
-        PackageInfo p = info();
-        return p != null ? p.getLongVersionCode() : 0;
     }
 }

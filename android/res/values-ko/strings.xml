@@ -249,7 +249,7 @@
     <string name="logs_subject">Hamachi 로그</string>
     <string name="logs_none">아직 공유할 로그가 없습니다.</string>
     <string name="about_title">Hamachi 정보</string>
-    <string name="about_version">버전 %1$s (%2$d)</string>
+    <string name="about_version">버전 %1$s</string>
     <string name="about_tagline">ARM64 Android 휴대폰과 태블릿에서 macOS를</string>
     <string name="about_section_look">화면</string>
     <string name="about_theme">테마</string>
