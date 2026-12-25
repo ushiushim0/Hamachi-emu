@@ -4,11 +4,15 @@
 
 Hamachi runs real Apple silicon macOS on an Android phone or tablet. You install it from inside the app, straight from Apple's servers, and it runs with GPU acceleration: Safari, YouTube, Maps and the rest of the built-in apps work on the phone in your hand.
 
+<a id="video"></a>
+
+https://github.com/user-attachments/assets/dbb5d697-b6c6-4499-8644-3d547b0466fb
+
+macOS 27 on a Galaxy Z Fold7. The cold start is shown at 5× speed and suspending at 4×; nothing else is sped up.
+
 It isn't limited to the newest flagships. Any Android 13 device with an ARMv8.2 CPU and a Vulkan 1.2 GPU is a target, which covers most phones and tablets from 2018 on (see [Which devices](#which-devices)).
 
 The app is in English, Japanese, Korean and Simplified Chinese.
-
-<!-- screenshots -->
 
 > If something breaks, please [open an issue](../../issues) and attach the install log (the app has a button for it).
 
@@ -42,7 +46,7 @@ Tested so far:
 
 - **Works:** Samsung Galaxy Z Fold7 (Snapdragon 8 Elite, 12 GB).
 - **Runs, but very slowly:** Snapdragon 870 (Xiaomi Pad 6, 8 GB). It installs and starts with a Turnip driver (see GPU above), but it is too slow for everyday use so far. For now Hamachi is comfortable only on high-end phones; making it lighter is ongoing work.
-- **Not tried yet:** Mali GPUs (Exynos, Tensor, Dimensity). If you have one, please tell us how it goes.
+- **Not tried yet:** Phones with a GPU other than Adreno (Mali, Xclipse, PowerVR), such as those with Dimensity, Exynos or Tensor chips. If you have one, please tell us how it goes.
 
 If you're not sure about your phone, **About Hamachi > Check this phone** in the app tests the CPU, memory and storage the way Hamachi uses them, and you can share the result with us.
 
@@ -117,6 +121,8 @@ Hamachi is built on these open-source projects (details in [THIRD_PARTY_NOTICES.
 
 **Hamachi** は、Android のスマホやタブレットで本物の Apple シリコン版 macOS を動かすアプリです。macOS はアプリ内から Apple のサーバー経由で直接インストールでき、GPU アクセラレーションも効きます。Safari で Web を見たり、YouTube やマップを開いたりといったことが手元のスマホでできます。
 
+動いている様子は[上の動画](#video)で見られます（Galaxy Z Fold7 と macOS 27。通常の起動は 5 倍速、サスペンドは 4 倍速で、ほかは早送りなし）。
+
 最新のハイエンド機だけが対象ではありません。ARMv8.2 以降の CPU と Vulkan 1.2 対応の GPU を積んだ Android 13 以降の端末なら対象になります。2018 年ごろ以降のスマホやタブレットの多くがこれに当てはまります（[対応端末](#対応端末)）。
 
 アプリは日本語・英語・韓国語・簡体字中国語に対応しています。
@@ -153,7 +159,7 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 
 - **動作確認済み**: Samsung Galaxy Z Fold7（Snapdragon 8 Elite、12 GB）
 - **動くが、とても遅い**: Snapdragon 870（Xiaomi Pad 6、8 GB）。Turnip ドライバ（上の GPU の欄を参照）を使えばインストールも起動もできますが、まだ普段使いできる速さではありません。今のところ快適に使えるのはハイエンド端末だけで、軽くする作業を続けています。
-- **未確認**: Mali GPU の端末（Exynos、Tensor、Dimensity）。お持ちの方はぜひ試してみてください。
+- **未確認**: Adreno 以外の GPU（Mali、Xclipse、PowerVR）の端末。Dimensity、Exynos、Tensor などです。お持ちの方はぜひ試してみてください。
 
 自分の端末で動くかわからないときは、アプリの **Hamachi について > この端末を診断** で、CPU・メモリ・ストレージを Hamachi と同じ使い方で調べられます。結果はそのまま共有できます。
 
