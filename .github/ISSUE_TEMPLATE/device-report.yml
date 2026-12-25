@@ -1,0 +1,56 @@
+name: Device report / 動作報告
+description: Tell us how Hamachi runs on your phone or tablet. Reports of failures help just as much. / お使いの端末での動作を教えてください。動かなかった報告も助かります。
+title: "[Device] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Hamachi! Four quick questions, and a file from the app if you can.
+        Hamachi を試していただきありがとうございます。質問は 4 つです。できれば、アプリが作るファイルも付けてください。
+  - type: input
+    id: device
+    attributes:
+      label: Phone or tablet / 機種
+      placeholder: "Samsung Galaxy S24 Ultra, 12 GB RAM"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Hamachi version / Hamachi のバージョン
+      description: It is at the top of About Hamachi. / 「Hamachi について」の一番上に出ています。
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How far did it get? / どこまで動きましたか？
+      options:
+        - The desktop works and is comfortable to use / デスクトップが快適に使える
+        - The desktop works, but it is slow / デスクトップは使えるが、遅い
+        - macOS runs, but the screen is black or drawn wrong / macOS は動くが、画面が黒い・表示が崩れる
+        - It installed, but macOS doesn't start / インストールはできたが、macOS が起動しない
+        - The install stopped / インストールが途中で止まった
+        - The app doesn't open or can't be installed / アプリが開かない・入れられない
+    validations:
+      required: true
+  - type: dropdown
+    id: macos
+    attributes:
+      label: macOS version / macOS のバージョン
+      options:
+        - macOS 27
+        - macOS 26
+        - macOS 13
+        - Another version / そのほか
+        - I didn't get that far / そこまで進まなかった
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: The app's report, and anything else / アプリの診断結果と、気づいたこと
+      description: |
+        In Hamachi, open **About Hamachi > Check this phone**, save the files from the share menu, and attach **hamachi-report.txt** and **diagnostics.txt** here. They hold facts about the phone (model, chip, Android version, memory, storage) and nothing about you. If the install stopped, please add **install.log** too. Everything you attach is public.
+        アプリの **Hamachi について > この端末を診断** を開き、共有メニューからファイルを保存して、**hamachi-report.txt** と **diagnostics.txt** をここに添付してください。入っているのは機種、チップ、Android のバージョン、メモリ、ストレージなど端末の情報だけで、個人の情報はありません。インストールが止まった場合は、**install.log** もお願いします。添付したファイルは誰でも見られます。
+      placeholder: "On Adreno, please also say if you used a Turnip driver. / Adreno の端末では、Turnip ドライバを使ったかどうかも書いてください。"

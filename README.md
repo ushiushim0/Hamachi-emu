@@ -42,11 +42,17 @@ The GPU driver matters as much as the GPU. Some phones ship a driver that only o
 
 Newer ARM CPUs have some instructions that older ones lack (SHA-512, SHA-3, complex-number math and a few others). macOS uses them because every Apple chip has them. When your CPU is missing one, Hamachi runs it in software, so these phones still work, a little slower.
 
-Tested so far:
+### Phones and tablets tried so far
 
-- **Works:** Samsung Galaxy Z Fold7 (Snapdragon 8 Elite, 12 GB).
-- **Runs, but very slowly:** Snapdragon 870 (Xiaomi Pad 6, 8 GB). It installs and starts with a Turnip driver (see GPU above), but it is too slow for everyday use so far. For now Hamachi is comfortable only on high-end phones; making it lighter is ongoing work.
-- **Not tried yet:** Phones with a GPU other than Adreno (Mali, Xclipse, PowerVR), such as those with Dimensity, Exynos or Tensor chips. If you have one, please tell us how it goes.
+| Device | Chip and GPU | RAM | Hamachi | Result |
+|---|---|---|---|---|
+| Samsung Galaxy Z Fold7 | Snapdragon 8 Elite, Adreno 830 | 12 GB | 0.2.0 | **Comfortable to use** |
+| Xiaomi Pad 6 | Snapdragon 870, Adreno 650 | 8 GB | 0.1.5.3 beta | **Very slow.** It installs and starts with a Turnip driver (see the note on drivers above), but it isn't fast enough for everyday use. |
+| A phone with Unisoc UMS9360 | Unisoc UMS9360 | 6 GB | 0.1.5.3 beta | **The install stopped.** 0.2.0 has a fix for this, not yet confirmed on this phone. |
+
+For now Hamachi is comfortable only on high-end phones; making it lighter is ongoing work. No phone with a Mali, Xclipse or PowerVR GPU (Dimensity, Exynos and Tensor chips, for example) has shown the desktop yet, as far as we know.
+
+**Is your phone missing? [Send a device report](../../issues/new?template=device-report.yml).** It takes a few minutes, and "it didn't work" helps as much as "it works".
 
 If you're not sure about your phone, **About Hamachi > Check this phone** in the app tests the CPU, memory and storage the way Hamachi uses them, and you can share the result with us.
 
@@ -76,6 +82,7 @@ Once the Mac is installed, the restore image (12–25 GB) is deleted unless you 
 - **Shut the Mac down before you update Hamachi.** A suspended Mac can only go on in the version that suspended it. After an update it starts normally, and unsaved work is lost.
 - **First runs are slow.** Hamachi translates the Mac's code the first time it runs, so a new app or a page you haven't opened before takes a while. It gets faster after that. The first few minutes after macOS setup are slow for the same reason.
 - **Turn off Siri.** Siri and Apple Intelligence keep a CPU core or more busy in the background. Switch them off during setup or later in System Settings.
+- **Lighter settings for slower phones.** macOS has two that can help. **Reduce transparency** (System Settings > Accessibility > Display) leaves out the blur behind menus, the Dock and sidebars. `sudo mdutil -a -i off` in Terminal stops Spotlight from indexing your files; Spotlight then no longer finds them. `on` instead of `off` brings it back.
 - **Heat.** Phones slow down a lot when they get hot, and charging under this load (fast charging above all) can cut the CPU speed sharply.
 - **Memory.** With 3 GB, macOS 26 and later compress memory and swap heavily after login. Give them 4 GB if your phone allows it.
 - **One Mac at a time.** You can keep several Macs, but only one can run at a time.
@@ -155,11 +162,17 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 
 新しい ARM CPU には、古い CPU にない命令（SHA-512、SHA-3、複素数演算など）があります。Apple のチップにはどれもあるので、macOS はこれらを使います。端末の CPU にない命令は Hamachi がソフトウェアで代わりに実行するので、こうした端末でも、少し遅くはなりますが動きます。
 
-確認の状況:
+#### これまでに試した端末
 
-- **動作確認済み**: Samsung Galaxy Z Fold7（Snapdragon 8 Elite、12 GB）
-- **動くが、とても遅い**: Snapdragon 870（Xiaomi Pad 6、8 GB）。Turnip ドライバ（上の GPU の欄を参照）を使えばインストールも起動もできますが、まだ普段使いできる速さではありません。今のところ快適に使えるのはハイエンド端末だけで、軽くする作業を続けています。
-- **未確認**: Adreno 以外の GPU（Mali、Xclipse、PowerVR）の端末。Dimensity、Exynos、Tensor などです。お持ちの方はぜひ試してみてください。
+| 端末 | チップと GPU | メモリ | Hamachi | 結果 |
+|---|---|---|---|---|
+| Samsung Galaxy Z Fold7 | Snapdragon 8 Elite、Adreno 830 | 12 GB | 0.2.0 | **快適に使える** |
+| Xiaomi Pad 6 | Snapdragon 870、Adreno 650 | 8 GB | 0.1.5.3 beta | **とても遅い。** Turnip ドライバ（表の上の説明を参照）を使えばインストールも起動もできますが、普段使いできる速さではありません。 |
+| Unisoc UMS9360 搭載のスマホ | Unisoc UMS9360 | 6 GB | 0.1.5.3 beta | **インストールが途中で止まった。** 0.2.0 で対策しましたが、この端末ではまだ確認できていません。 |
+
+今のところ快適に使えるのはハイエンド端末だけで、動作を軽くする作業を続けています。Mali、Xclipse、PowerVR の GPU を積んだ端末（Dimensity、Exynos、Tensor など）でデスクトップまで動いたという報告は、まだ届いていません。
+
+**お使いの端末が表にないときは、[動作報告](../../issues/new?template=device-report.yml)をお願いします。** 数分で終わります。「動かなかった」という報告も、同じくらい助かります。
 
 自分の端末で動くかわからないときは、アプリの **Hamachi について > この端末を診断** で、CPU・メモリ・ストレージを Hamachi と同じ使い方で調べられます。結果はそのまま共有できます。
 
@@ -189,6 +202,7 @@ GPU は、ドライバも大事です。端末によっては、標準のドラ�
 - **Hamachi を更新する前にシステム終了を**: 中断した Mac を再開できるのは、中断したときと同じバージョンの Hamachi だけです。更新後は通常の起動になり、保存していない作業は失われます。
 - **初回は遅い**: Mac のコードは初めて動くときに変換するので、初めて開くアプリやページは時間がかかります。2 回目からは速くなります。macOS のセットアップ直後の数分が重いのも同じ理由です。
 - **Siri はオフに**: Siri と Apple Intelligence は裏で CPU コア 1 個分以上を使います。セットアップ中か、あとから「システム設定」でオフにしてください。
+- **動作が重いときの設定**: macOS の設定を 2 つ変えると、軽くなることがあります。「システム設定 > アクセシビリティ > ディスプレイ」の **透明度を下げる** をオンにすると、メニューや Dock、サイドバーの背景をぼかす処理がなくなります。ターミナルで `sudo mdutil -a -i off` を実行すると、Spotlight がファイルの索引を作らなくなります（Spotlight でファイルを探せなくなります）。`off` を `on` にすれば元に戻ります。
 - **発熱**: 端末は熱くなると大きく遅くなります。この負荷で充電すると（特に急速充電）、CPU の速度が大きく下がることがあります。
 - **メモリ**: 3 GB だと、macOS 26 以降はログイン後にメモリの圧縮とスワップが多くなります。端末に余裕があれば 4 GB を割り当ててください。
 - **同時に動かせるのは 1 台**: Mac は何台でも作れますが、同時に起動できるのは 1 台だけです。
