@@ -101,7 +101,10 @@ $sources=@(Get-ChildItem (Join-Path $here 'src') -Recurse -Filter *.java | ForEa
 & javac -encoding UTF-8 --release 11 -Xlint:-options -classpath $jar -d (Join-Path $out 'classes') @sources
 if($LASTEXITCODE){ throw 'javac failed' }
 $classes=@(Get-ChildItem (Join-Path $out 'classes') -Recurse -Filter *.class | ForEach-Object FullName)
-& "$bt\d8.bat" --release --min-api 33 --lib $jar --output (Join-Path $out 'dex') @classes
+# By a list: a batch file's command line ends at 8191 characters, too few for all of them in a long path.
+$list=Join-Path $out 'classes.txt'
+[IO.File]::WriteAllLines($list,[string[]]$classes)
+& "$bt\d8.bat" --release --min-api 33 --lib $jar --output (Join-Path $out 'dex') "@$list"
 if($LASTEXITCODE){ throw 'd8 failed' }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem

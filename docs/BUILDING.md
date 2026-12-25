@@ -13,6 +13,7 @@ Hamachi is built on Windows (PowerShell and Git Bash), without Gradle. The APK h
 - Rust (the version in `crates/*/Cargo.toml`'s `rust-version`) with `rustup target add aarch64-linux-android`
 - Android NDK r28c (`ANDROID_NDK_HOME`)
 - A folder with `jdk\` (JDK 17 or later) and `android-sdk\` (build-tools 36.0.0, platforms\android-36): `HAYATE_ANDROID_TOOLS`
+- CMake, with `ninja.exe` in the same folder as `cmake.exe` (they build libzip, for the installer)
 - Git for Windows (Git Bash) and GNU make
 
 ## Steps
@@ -33,7 +34,7 @@ git clone --recursive -b hamachi https://github.com/ushiushim0/hamachi-engine.gi
 
    ```sh
    git -C android/third_party/libadrenotools/lib/linkernsbypass apply ../../../linkernsbypass.patch
-   make -f android/Makefile NDK="$ANDROID_NDK_HOME" B=build/android-app PIC=1 PVG_VK=1 \
+   make -f android/Makefile NDK="$ANDROID_NDK_HOME" CMAKE=<path>/cmake.exe B=build/android-app PIC=1 PVG_VK=1 \
      PVG_VK_LIB=../Hamachi-emu/target/aarch64-linux-android/release/libpvg_vk.a hayate-lib
    ```
 
