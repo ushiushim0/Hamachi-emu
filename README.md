@@ -38,7 +38,9 @@ macOS versions: the installer offers every Apple silicon restore image Apple has
 | RAM | 8 GB or more is best. macOS 26 wants 4 GB of its own. |
 | Storage | About 57 GB free while installing macOS 27 (47 GB for macOS 26, 34 GB for macOS 13). Afterwards the Mac takes about 28 GB (23 GB, 19 GB). |
 
-The GPU driver matters as much as the GPU. Some phones ship a driver that only offers Vulkan 1.1 (the Xiaomi Pad 6's Adreno 650 is one). On those, macOS installs and runs, but the screen stays black. On Adreno, the open-source Turnip driver fixes this: download it in the Mac's **GPU Drivers** and tap **Use**. Hiramasa warns you when your phone's own driver is too old, both before you install and in the Mac's settings.
+The GPU driver matters as much as the GPU. Some phones ship a driver that only offers Vulkan 1.1 (the Xiaomi Pad 6's Adreno 650 is one). On those, macOS installs and runs, but the screen stays black. On Adreno, you can download Turnip from **Vulkan driver** in the Mac's settings. Look for **Active** next to the driver. Tap **Use** only if you want to switch to a different installed driver. Hiramasa warns you when your phone's own driver is too old, both before you install and in the Mac's settings.
+
+Already have a compatible Turnip zip from a source you trust? On the **GPU Drivers** screen, tap **Import .zip / .so** and select the zip as it is. If you saved it with [Driver Driver](https://github.com/chosen-man/driver-driver/blob/main/docs/start/en.md), look in the creator's folder. The selection takes effect the next time you start this Mac.
 
 Newer ARM CPUs have some instructions that older ones lack (SHA-512, SHA-3, complex-number math and a few others). macOS uses them because every Apple chip has them. When your CPU is missing one, Hiramasa runs it in software, so these phones still work, a little slower.
 
@@ -159,7 +161,9 @@ macOS のバージョンは、Apple が公開している Apple シリコン用�
 | メモリ | 8 GB 以上がおすすめです。macOS 26 だけで 4 GB 使います |
 | ストレージ | macOS 27 のインストール中は約 57 GB（macOS 26 は約 47 GB、macOS 13 は約 34 GB）。インストール後の Mac は約 28 GB（同じ順に約 23 GB、約 19 GB） |
 
-GPU は、ドライバも大事です。端末によっては、標準のドライバが Vulkan 1.1 までしか対応していません（Xiaomi Pad 6 の Adreno 650 など）。その場合、macOS のインストールや起動はできても、画面は黒いままです。Adreno なら、オープンソースの Turnip ドライバで表示できます。Mac の **GPU ドライバ** で Turnip をダウンロードし、**使用** をタップしてください。端末の標準ドライバが古いときは、インストールの前と Mac の設定で Hiramasa が警告します。
+GPU は、ドライバも大事です。端末によっては、標準のドライバが Vulkan 1.1 までしか対応していません（Xiaomi Pad 6 の Adreno 650 など）。その場合、macOS のインストールや起動はできても、画面は黒いままです。Adreno なら、オープンソースの Turnip ドライバで表示できます。Mac の設定で **Vulkan ドライバ** を開き、Turnip をダウンロードします。ドライバの横に **使用中** と表示されたら選択済みです。インストール済みの別のドライバに切り替えるときは **使用** をタップします。端末の標準ドライバが古いときは、インストールの前と Mac の設定で Hiramasa が警告します。
+
+信頼できる配布元から端末に合う Turnip の ZIP を入手済みなら、**GPU ドライバ** 画面の **.zip / .so をインポート** をタップし、解凍せずに選びます。[Driver Driver](https://github.com/chosen-man/driver-driver/blob/main/docs/start/ja.md) で保存した場合は、開発者別のフォルダーにあります。選んだドライバは次にこの Mac を起動したときに反映されます。
 
 新しい ARM CPU には、古い CPU にない命令（SHA-512、SHA-3、複素数演算など）があります。Apple のチップにはどれもあるので、macOS はこれらを使います。端末の CPU にない命令は Hiramasa がソフトウェアで代わりに実行するので、こうした端末でも、少し遅くはなりますが動きます。
 
